@@ -20,7 +20,13 @@
 | Timer | Focus timer, stopwatch, reminders and world clocks |
 | PC | Processor, memory, disk, brightness, app launcher and settings |
 
-## Run it
+## Download
+
+Get [Tapu-Windows.zip](https://github.com/Nishan0879/tapu/releases/latest/download/Tapu-Windows.zip) (146 MB), extract it and start `Tapu.exe`. It is for Windows 10 and 11 (64-bit). The app is not signed, so Windows can show a warning.
+
+Move the pointer to the top center of the screen, or press `Ctrl+Shift+Space`.
+
+## Run it from the code
 
 You need [Node.js](https://nodejs.org) 22.12 or later on Windows 10 or 11.
 
@@ -32,8 +38,6 @@ npm start
 ```
 
 To make a folder with `Tapu.exe`, run `npm run pack`. The result is in `dist`.
-
-Move the pointer to the top center of the screen, or press `Ctrl+Shift+Space`.
 
 ## Privacy
 
