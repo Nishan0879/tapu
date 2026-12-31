@@ -52,7 +52,7 @@ const moreRooms = {
   music() {
     const p = S.pc, m = p.media;
     if (p.error) return [empty('Music is not available', p.error)];
-    if (!m) return [empty('Play something', 'Start a song or video in Spotify, a browser or another player. The controls show here.'), volumeRow()];
+    if (!m) return [empty('Play something', p.note || (S.mac ? 'Start a song in Spotify or Music. The controls show here.' : 'Start a song or video in Spotify, a browser or another player. The controls show here.')), volumeRow()];
     const cover = S.art.key === m.key && S.art.url;
     return [el('div', { className: 'music' },
       cover ? el('img', { src: cover, alt: '', className: 'cover' }) : el('div', { className: 'cover none', innerHTML: figure('music') }),
@@ -80,7 +80,7 @@ const moreRooms = {
     if (!S.calOn) {
       const u = draft('cal', { placeholder: 'https://calendar.google.com/calendar/ical/...', type: 'password', autocomplete: 'off' });
       return [head, el('div', { className: 'empty wide' }, el('b', { textContent: 'Connect your calendar' }),
-        el('p', { className: 'hint', textContent: 'On a computer, open Google Calendar, Settings, your calendar, "Integrate calendar". Copy "Secret address in iCal format" and paste it here. Tapu can only read the calendar. The link stays on this PC.' })),
+        el('p', { className: 'hint', textContent: 'On a computer, open Google Calendar, Settings, your calendar, "Integrate calendar". Copy "Secret address in iCal format" and paste it here. Tapu can only read the calendar. The link stays on this computer.' })),
         S.calError ? el('p', { className: 'hint', textContent: S.calError }) : null, form(() => run('setCalendar', u.value), u, add('Connect'))].filter(Boolean);
     }
     let day = '';
@@ -133,14 +133,14 @@ const moreRooms = {
       return [head, form(async () => { const v = u.value; if (!v.trim()) return; u.value = ''; message = await run('addSite', v) ? '' : 'This is not a web address.'; render(); }, u, add('Add site')),
         el('div', { className: 'list files' }, ...S.apps.map(a => el('div', { className: 'cell' }, el('button', { type: 'button', className: 'file app', title: a.url || a.path, onclick: async () => { message = await run('openApp', a.id); if (message) render(); else close(); } },
           a.icon ? el('img', { src: a.icon, alt: '' }) : el('i', { className: 'letter', textContent: a.name[0].toUpperCase() }), el('span', { textContent: a.name })), btn('Remove', () => run('dropApp', a.id), 'link x')))),
-        el('p', { className: 'hint', textContent: message || 'Drag an app or shortcut from the desktop onto this page to add it.' })];
+        el('p', { className: 'hint', textContent: message || S.mac ? 'Drag an app from the Applications folder onto this page to add it.' : 'Drag an app or shortcut from the desktop onto this page to add it.' })];
     }
     if (sub.pc === 'Settings') {
       const s = S.settings, box = (label, on, act, off) => el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: on, disabled: !!off, onchange: act }), label);
       const set = key => e => run('setting', { key, value: e.target.checked });
-      return [head, el('div', { className: 'checks' }, box('Keep the screen on', S.awake, () => run('awake')), box('Start with Windows', s.login, set('login'), !s.canLogin), box('Hide in full screen', s.hideFull, set('hideFull')), box('Show a notice when I copy', s.copyNotice, set('copyNotice')), box('Show finished downloads', s.downloadNotice, set('downloadNotice'))),
+      return [head, el('div', { className: 'checks' }, box('Keep the screen on', S.awake, () => run('awake')), box(S.mac ? 'Open at login' : 'Start with Windows', s.login, set('login'), !s.canLogin), box('Hide in full screen', s.hideFull, set('hideFull')), box('Show a notice when I copy', s.copyNotice, set('copyNotice')), box('Show finished downloads', s.downloadNotice, set('downloadNotice'))),
         el('div', { className: 'row' }, el('span', { textContent: 'Position' }), el('div', { className: 'pick' }, ...['left', 'center', 'right'].map(v => { const b = btn(v[0].toUpperCase() + v.slice(1), () => run('setting', { key: 'align', value: v }), ''); b.setAttribute('aria-pressed', s.align === v); return b; }))),
-        el('div', { style: 'margin-top:auto' }, el('p', { style: 'margin:0 0 8px', textContent: 'Open in Windows Settings' }), el('div', { className: 'chips' }, ...[['Wi-Fi', 'network-wifi'], ['Bluetooth', 'bluetooth'], ['Display', 'display'], ['Night light', 'nightlight'], ['Sound', 'sound'], ['Updates', 'windowsupdate']].map(([n, v]) => btn(n, () => run('winPage', v), ''))))];
+        el('div', { style: 'margin-top:auto' }, el('p', { style: 'margin:0 0 8px', textContent: S.mac ? 'Open in System Settings' : 'Open in Windows Settings' }), el('div', { className: 'chips' }, ...[['Wi-Fi', 'network-wifi'], ['Bluetooth', 'bluetooth'], ['Display', 'display'], [S.mac ? 'Night Shift' : 'Night light', 'nightlight'], ['Sound', 'sound'], ['Updates', 'windowsupdate']].map(([n, v]) => btn(n, () => run('winPage', v), ''))))];
     }
     return [head, live('stats', el('div', { className: 'meters' }, ...meters())), el('div', { style: 'margin-top:auto', className: 'sliders' }, volumeRow(),
       p.bright != null ? el('div', { className: 'row' }, el('span', { className: 'fixed name', textContent: 'Brightness' }), slider('Brightness', p.bright, 100, v => run('bright', v))) : null,

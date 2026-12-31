@@ -1,7 +1,8 @@
 // A tiny web page on your own Wi-Fi. It runs only while "Phone" is turned on.
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const { pipeline } = require('stream/promises');
-const PAGE = fs.readFileSync(path.join(__dirname, 'phone.html'));
+const MAC = process.platform === 'darwin';
+const PAGE = fs.readFileSync(path.join(__dirname, 'phone.html'), 'utf8').replace(/\bPC\b/g, MAC ? 'Mac' : 'PC');
 const IDLE = 30 * 60 * 1000, MAX_TEXT = 1e6;
 
 function addresses() {
@@ -53,7 +54,7 @@ function createPhoneServer({ saveDir, getState, getFile, onText, onFile, onIdle 
       }
       if (route === 'GET file') {
         const f = getFile(arg);
-        if (!f || !fs.existsSync(f.path)) return end(404, 'This file was moved or deleted on the PC');
+        if (!f || !fs.existsSync(f.path)) return end(404, 'This file was moved or deleted on the computer');
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f.path).size, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16))}` });
         await pipeline(fs.createReadStream(f.path), res); return;
       }

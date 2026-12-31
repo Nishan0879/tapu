@@ -1,0 +1,32 @@
+TAPU FOR MAC - an island at the top of your screen
+
+WHICH FILE
+Apple menu > About This Mac.
+- "Chip: Apple M..."  use Tapu-Mac-Apple-chip.zip
+- "Processor: Intel"  use Tapu-Mac-Intel.zip
+
+START
+1. Double-click the zip file. Drag Tapu into the Applications folder.
+2. Double-click Tapu. macOS stops it, because the app is not registered with
+   Apple. Click "Done" (not "Move to Trash").
+3. Open System Settings > Privacy & Security. Scroll down to "Tapu was blocked".
+   Click "Open Anyway" and confirm. You do this one time only.
+   Do this only if you got Tapu from a person you trust.
+
+USE
+- Move the pointer to the top center of the screen. The island opens.
+- Click inside it to keep it open. Press Esc to close it.
+- Ctrl+Shift+Space opens and closes it. Cmd+1 to Cmd+9 change the helper.
+- The Tapu icon in the menu bar has position, pause, "Open at login" and quit.
+
+PERMISSIONS (macOS asks for each one when it is necessary)
+- Control Spotify or Music: for the song name and the buttons.
+- Paste from other apps: for the copy history. Choose "Allow".
+- Local network and Downloads: for files from your phone.
+
+NOT IN THE MAC VERSION
+- Brightness, and music from browsers. macOS does not permit them simply.
+
+PRIVACY
+Notes, pinned copies and the shelf list stay on your Mac. "Ask" sends your text
+to Claude in your browser. Weather sends your city to open-meteo.com.

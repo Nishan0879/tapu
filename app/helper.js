@@ -1,6 +1,6 @@
 // Starts windows-helper.ps1 and keeps it running.
 const { spawn } = require('child_process'), path = require('path'), readline = require('readline');
-module.exports = function startHelper({ onMessage, onStop, testScript }) {
+module.exports = process.platform === 'darwin' && !process.env.TAPU_TEST_HELPER ? require('./mac-helper') : function startHelper({ onMessage, onStop, testScript }) {
   let child, fails = 0, closed = false;
   const script = path.join(__dirname, 'windows-helper.ps1').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
   function go() {

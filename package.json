@@ -1,14 +1,15 @@
 {
   "name": "tapu",
   "productName": "Tapu",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A small island at the top of your Windows screen",
   "license": "MIT",
   "main": "app/main.js",
   "author": "Nishan Chaulagain",
   "scripts": {
     "start": "electron .",
-    "pack": "electron-packager . Tapu --platform=win32 --arch=x64 --out=dist --overwrite --asar.unpack=**/*.ps1 --icon=app/icon.ico"
+    "pack": "electron-packager . Tapu --platform=win32 --arch=x64 --out=dist --overwrite --asar.unpack=**/*.ps1 --icon=app/icon.ico",
+    "pack:mac": "sh scripts/pack-mac.sh"
   },
   "dependencies": {
     "node-ical": "^0.28.0",

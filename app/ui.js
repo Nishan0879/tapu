@@ -28,7 +28,7 @@ tapu.on('blur', close); tapu.on('leave', close);
 tapu.on('toggle', () => mode === 'open' ? close() : open());
 addEventListener('keydown', e => {
   if (e.key === 'Escape') close();
-  if (e.ctrlKey && !e.altKey && order[e.key - 1]) { e.preventDefault(); go(order[e.key - 1]); }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && order[e.key - 1]) { e.preventDefault(); go(order[e.key - 1]); }
 });
 
 // ---------- resting pill ----------
@@ -122,7 +122,7 @@ const rooms = {
   },
   notes() {
     const add = btn('New note', async () => { noteId = await run('newNote'); render(); room.querySelector('textarea')?.focus(); }, 'btn');
-    if (!S.notes.length) return [empty('Write it before you lose it', 'Notes save by themselves on this PC.'), el('div', { className: 'row' }, add)];
+    if (!S.notes.length) return [empty('Write it before you lose it', 'Notes save by themselves on this computer.'), el('div', { className: 'row' }, add)];
     const cur = S.notes.find(n => n.id === noteId) || S.notes[0]; noteId = cur.id;
     const title = t => t.trim().split('\n')[0].slice(0, 60) || 'Empty note';
     const list = el('div', { className: 'list' }, ...S.notes.map(n => {
@@ -146,7 +146,7 @@ const rooms = {
   },
   send() {
     const p = S.phone;
-    if (!p.on) return [empty('Phone to PC, no cable', p.error || 'Turn this on, then scan the code with your phone. Both must be on the same Wi-Fi. Text and files go directly between them.'), el('div', { className: 'row' }, btn('Turn on', () => run('phoneOn'), 'btn'))];
+    if (!p.on) return [empty('Your phone, no cable', p.error || 'Turn this on, then scan the code with your phone. Both must be on the same Wi-Fi. Text and files go directly between them.'), el('div', { className: 'row' }, btn('Turn on', () => run('phoneOn'), 'btn'))];
     if (p.error) return [empty('No network', p.error), el('div', { className: 'row' }, btn('Turn off', () => run('phoneOff'), 'btn'))];
     const area = el('textarea', { value: S.outText, placeholder: 'Text here shows on your phone', oninput: e => { S.outText = e.target.value; run('outText', e.target.value); } });
     area.dataset.keep = 'out'; area.setAttribute('aria-label', 'Text for your phone');
@@ -176,9 +176,10 @@ function render() {
   if (same && top) { const l = room.querySelector('.list'); if (l) l.scrollTop = top; }
   if (keep) { const n = room.querySelector(`[data-keep="${CSS.escape(keep)}"]`); if (n) { n.focus(); try { n.setSelectionRange(...sel); } catch { } } }
 }
-tapu.on('state', s => { S = s; if (sliding) S.pc.vol ??= 0; render(); });
+function shape() { document.body.classList.toggle('notch', S.notch > 0); document.body.style.setProperty('--nh', S.notch + 'px'); }
+tapu.on('state', s => { S = s; shape(); if (sliding) S.pc.vol ??= 0; render(); });
 tapu.on('live', p => { const { vol, mute } = p; const redraw = S && tab === 'music' && !sliding && mute !== S.pc.mute; if (S) S.pc = p; if (redraw) render(); });
-run('state').then(s => { S = s; tick(); render(); });
+run('state').then(s => { S = s; shape(); tick(); render(); });
 // battery notices
 navigator.getBattery?.().then(b => {
   battery = b; let low = false;

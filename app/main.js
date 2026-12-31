@@ -8,12 +8,19 @@ const os = require('os');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
 const id = () => crypto.randomBytes(6).toString('hex');
-const HOTKEY = 'Control+Shift+Space';
+const HOTKEY = 'Control+Shift+Space', MAC = process.platform === 'darwin';
 const SIZES = { idle: [150, 32], pop: [330, 32], open: [664, 404] };
+// Height of the MacBook notch, or 0. Only the built-in screens with a notch are taller than 16:10.
+function notch() {
+  if (!MAC) return 0;
+  const d = screen.getPrimaryDisplay(), b = d.bounds;
+  return d.internal && b.width / b.height < 1.57 ? Math.max(32, d.workArea.y - b.y) : 0;
+}
+let shownNotch = 0;
 
 let win, tray, mode = 'idle', hidden = false;
 let store = { notes: [], shelf: [], pins: [], align: 'center', pauseClip: false,
-  todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: true };
+  todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: !MAC };   // on a Mac this needs a permission, so it starts off
 let clips = [];            // unpinned history lives in memory only
 let helper = null, pc = { media: null, mediaOk: false, vol: null, mute: false, bright: null, error: '' }, art = { key: '', url: '' }, fullHidden = false;
 let timer = null, watch = null, events = [], calError = '', weather = null, weatherError = '', awake = null, download = null;
@@ -42,8 +49,10 @@ const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 30
 // ---------- window ----------
 function place() {
   if (!win || win.isDestroyed()) return;
-  const { bounds: b } = screen.getPrimaryDisplay();
-  const [w, h] = SIZES[mode];
+  const { bounds: b } = screen.getPrimaryDisplay(), n = store.align === 'center' ? notch() : 0;
+  let [w, h] = SIZES[mode];
+  if (n) { if (mode === 'idle') [w, h] = [340, n]; if (mode === 'pop') [w, h] = [340, n + 34]; if (mode === 'open') h += n; }
+  if (n !== shownNotch) { shownNotch = n; push(); }
   const at = { left: .25, center: .5, right: .75 }[store.align] || .5;
   let x = Math.round(b.x + b.width * at - w / 2);
   x = Math.max(b.x, Math.min(x, b.x + b.width - w));
@@ -51,17 +60,21 @@ function place() {
 }
 function createWindow() {
   win = new BrowserWindow({
+    ...(MAC ? { type: 'panel', enableLargerThanScreen: true, hiddenInMissionControl: true, roundedCorners: false } : {}),
     width: 150, height: 32, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false,
     fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, title: 'Tapu',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false }
   });
   win.setAlwaysOnTop(true, 'screen-saver');
+  spaces();
   win.loadFile(path.join(__dirname, 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.once('ready-to-show', () => { place(); win.showInactive(); });
   win.on('blur', () => send('blur'));
 }
+// On a Mac the island is on every desktop. It joins full-screen spaces only if the user wants it there.
+function spaces() { if (MAC) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: !store.hideFull, skipTransformProcessType: true }); }
 const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 
 // Close a hover-opened island when the pointer leaves it. A clicked (focused) island stays open.
@@ -77,7 +90,7 @@ setInterval(() => {
 // ---------- state ----------
 const state = () => ({
   clips: clips.map(({ png, ...c }) => c), notes: store.notes, pauseClip: store.pauseClip,
-  shelf: store.shelf, phone: phoneInfo, outText, hotkey: 'Ctrl+Shift+Space',
+  mac: MAC, notch: shownNotch, shelf: store.shelf, phone: phoneInfo, outText, hotkey: 'Ctrl+Shift+Space',
   pc, art, timer, watch, todos: store.todos, reminders: store.reminders, zones: store.zones, apps: store.apps,
   events, calOn: !!store.cal, calError, weather, weatherError, city: store.city?.name || '', download, awake: awake !== null,
   settings: { align: store.align, hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
@@ -85,7 +98,7 @@ const state = () => ({
 const push = () => send('state', state());
 
 // ---------- clipboard ----------
-const EXCLUDE = 'electron application/osclipboard;format="ExcludeClipboardContentFromMonitorProcessing"';
+const EXCLUDE = `electron application/osclipboard;format="${MAC ? 'org.nspasteboard.ConcealedType' : 'ExcludeClipboardContentFromMonitorProcessing'}"`;
 let last = null, lastImageAt = 0, imageGap = 2500, busy = false;
 const sha = b => crypto.createHash('sha1').update(b).digest('hex');
 function addClip(c) {
@@ -155,7 +168,7 @@ async function phoneRefresh() {
   if (!phone) phoneInfo = { on: false };
   else {
     const list = addresses();
-    if (!list.length) phoneInfo = { on: true, url: '', error: 'This PC is not on a network. Connect it to Wi-Fi, then turn this on again.' };
+    if (!list.length) phoneInfo = { on: true, url: '', error: 'This computer is not on a network. Connect it to Wi-Fi, then turn this on again.' };
     else {
       const a = list[addrIndex % list.length];
       const url = `http://${a.address}:${phone.port}/${phone.token}/`;
@@ -192,6 +205,8 @@ function startWindows() {
     onStop: error => { pc = { ...pc, media: null, error }; push(); },
     onMessage: m => {
       if (m.log) return console.log('helper', m.log);
+      if (MAC && m.media && m.media.key !== art.key) loadArt(m.media);
+      if (m.note !== undefined && m.note !== pc.note) { pc.note = m.note; push(); }
       if ('bright' in m) { pc.bright = m.bright; return push(); }
       if ('art' in m) {
         // the cover format is not stated, so let Electron decode it
@@ -209,6 +224,15 @@ function startWindows() {
       if (!m.full && fullHidden) { fullHidden = false; if (!hidden) win.showInactive(); }
     }
   });
+}
+
+async function loadArt({ key, art: from }) {
+  art = { key, url: '' };
+  if (!/^https:\/\/[a-z0-9.-]+\.(scdn|spotifycdn)\.com?\//.test(from || '')) return;
+  try {
+    const img = nativeImage.createFromBuffer(Buffer.from(await (await fetch(from, { signal: AbortSignal.timeout(8000) })).arrayBuffer()));
+    if (art.key === key && !img.isEmpty()) { art = { key, url: img.resize({ height: 320 }).toDataURL() }; push(); }
+  } catch { }
 }
 
 // ---------- timer, reminders, event alerts ----------
@@ -259,7 +283,10 @@ async function refreshWeather() {
 }
 
 // ---------- finished downloads ----------
+let watching = false;
 function watchDownloads() {
+  if (watching || (MAC && !store.downloadNotice)) return;
+  watching = true;
   const dir = app.getPath('downloads'), known = new Set(), checking = new Set();
   try { fs.readdirSync(dir).forEach(n => known.add(n)); } catch { return; }
   const temp = /(\.(crdownload|part|partial|tmp|opdownload|download)|^desktop\.ini)$/i;
@@ -287,7 +314,9 @@ function stats() {
   const t = os.cpus().reduce((a, c) => { for (const [k, v] of Object.entries(c.times)) { a.all += v; if (k === 'idle') a.idle += v; } return a; }, { all: 0, idle: 0 });
   const cpu = cpuWas && t.all > cpuWas.all ? 1 - (t.idle - cpuWas.idle) / (t.all - cpuWas.all) : null; cpuWas = t;
   let disk = null; try { const d = fs.statfsSync(process.platform === 'win32' ? (process.env.SystemDrive || 'C:') + '\\' : '/'); disk = { free: d.bavail * d.bsize, total: d.blocks * d.bsize }; } catch { }
-  return { cpu, mem: { free: os.freemem(), total: os.totalmem() }, disk, up: os.uptime() };
+  let free = os.freemem();
+  if (MAC) { const m = process.getSystemMemoryInfo(); free = (m.free + (m.fileBacked || 0) + (m.purgeable || 0)) * 1024; }   // macOS counts cached files as used
+  return { cpu, mem: { free, total: os.totalmem() }, disk, up: os.uptime() };
 }
 function webUrl(u) {
   u = String(u).trim(); if (!/^[a-z][a-z0-9+.-]*:/i.test(u) || /^[\w.-]+:\d/.test(u)) u = 'https://' + u;
@@ -298,10 +327,11 @@ async function addApps(paths) {
   for (const p of paths) {
     if (!fs.existsSync(p) || store.apps.some(a => a.path === p)) continue;
     let icon = ''; try { icon = (await app.getFileIcon(p, { size: 'large' })).toDataURL(); } catch { }
-    store.apps.push({ id: id(), name: path.basename(p).replace(/\.(lnk|exe|url)$/i, ''), path: p, icon });
+    store.apps.push({ id: id(), name: path.basename(p).replace(/\.(lnk|exe|url|app)$/i, ''), path: p, icon });
   }
   save(); push();
 }
+const MAC_PAGES = { 'network-wifi': 'com.apple.wifi-settings-extension', bluetooth: 'com.apple.BluetoothSettings', display: 'com.apple.Displays-Settings.extension', nightlight: 'com.apple.Displays-Settings.extension?nightShift', sound: 'com.apple.Sound-Settings.extension', windowsupdate: 'com.apple.Software-Update-Settings.extension' };
 const PAGES = ['network-wifi', 'bluetooth', 'display', 'nightlight', 'sound', 'batterysaver', 'windowsupdate'];
 
 // ---------- messages from the window ----------
@@ -348,12 +378,12 @@ const actions = {
   addSite: u => { const url = webUrl(u); if (!url) return false; if (!store.apps.some(a => a.url === url)) store.apps.push({ id: id(), name: new URL(url).hostname.replace(/^www\./, ''), url }); save(); push(); return true; },
   openApp: i => { const a = store.apps.find(a => a.id === i); if (a) return a.url ? shell.openExternal(a.url).then(() => '') : shell.openPath(a.path); },
   dropApp: i => { store.apps = store.apps.filter(a => a.id !== i); save(); push(); },
-  winPage: p => { if (PAGES.includes(p)) return shell.openExternal('ms-settings:' + p); },
+  winPage: p => { if (PAGES.includes(p)) return shell.openExternal(MAC ? 'x-apple.systempreferences:' + MAC_PAGES[p] : 'ms-settings:' + p); },
   awake: () => { if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; } else awake = powerSaveBlocker.start('prevent-display-sleep'); push(); },
   setting: ({ key, value }) => {
     if (key === 'login') app.setLoginItemSettings({ openAtLogin: !!value });
     else if (key === 'align' && ['left', 'center', 'right'].includes(value)) { store.align = value; place(); }
-    else if (['hideFull', 'copyNotice', 'downloadNotice'].includes(key)) store[key] = !!value;
+    else if (['hideFull', 'copyNotice', 'downloadNotice'].includes(key)) { store[key] = !!value; if (key === 'hideFull') spaces(); if (key === 'downloadNotice') watchDownloads(); }
     save(); push(); buildTray();
   },
   openLink: i => { const c = clipById(i), u = c?.kind === 'text' && /^https?:\/\/\S+$/i.test(c.text.trim()) && webUrl(c.text); if (u) return shell.openExternal(u); },
@@ -394,8 +424,8 @@ ipcMain.on('drag', (e, i) => {
 // ---------- tray ----------
 function buildTray() {
   if (!tray) {
-    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 32 }));
-    tray.setToolTip('Tapu'); tray.on('click', () => toggle());
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: MAC ? 18 : 32 }));
+    tray.setToolTip('Tapu'); if (!MAC) tray.on('click', () => toggle());
   }
   const spot = (label, v) => ({ label, type: 'radio', checked: store.align === v, click: () => { store.align = v; save(); place(); push(); } });
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -404,7 +434,7 @@ function buildTray() {
     { type: 'separator' },
     { label: 'Position', submenu: [spot('Left', 'left'), spot('Center', 'center'), spot('Right', 'right')] },
     { label: 'Pause clipboard history', type: 'checkbox', checked: store.pauseClip, click: actions.pauseClip },
-    { label: 'Start with Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.getLoginItemSettings().openAtLogin, click: i => app.setLoginItemSettings({ openAtLogin: i.checked }) },
+    { label: MAC ? 'Open at login' : 'Start with Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.getLoginItemSettings().openAtLogin, click: i => app.setLoginItemSettings({ openAtLogin: i.checked }) },
     { type: 'separator' },
     { label: 'Quit Tapu', click: () => app.quit() }
   ]));
@@ -419,6 +449,7 @@ app.on('second-instance', () => { if (win) toggle(); });
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => { if (win) { try { saveNow(); } catch { } } if (phone) phone.close(); helper?.close(); });
 app.whenReady().then(async () => {
+  if (MAC) { app.dock?.hide(); Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }])); }   // the Edit menu makes Cmd+C and Cmd+V work
   load();
   session.defaultSession.setPermissionRequestHandler((_, __, cb) => cb(false));
   createWindow(); buildTray();

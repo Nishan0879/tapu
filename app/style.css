@@ -81,3 +81,9 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;m
 .meters{display:grid;gap:9px}.meter{display:grid;grid-template-columns:86px 1fr 118px;gap:12px;align-items:center}.meter>span:first-child{font-weight:600}.bar{height:12px;border-radius:6px;background:#0d14202b;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);border-radius:6px}
 .sliders{display:grid;gap:6px}.checks{display:grid;grid-template-columns:1fr 1fr;gap:11px}
 .app{cursor:pointer}.letter{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 6px;border-radius:15px;background:var(--ink);color:#fff;font:700 24px/1 "Segoe UI",system-ui}
+/* MacBook with a notch: the clock is left of it, the character is right of it, notices show below it */
+.notch #island{width:340px;height:var(--nh)}.notch #pill{height:var(--nh);padding:0 13px}
+.notch #island[data-mode=pop]{height:calc(var(--nh) + 34px)}.notch [data-mode=pop] #clock{display:block}.notch [data-mode=pop] #pill{flex-direction:row}
+.notch [data-mode=pop] #poptext{position:absolute;left:16px;right:16px;top:var(--nh);height:28px;line-height:24px;text-align:center}
+.notch #island.alert[data-mode=pop]{background:#000}.notch #island.alert[data-mode=pop] #poptext{color:#ffc24b}
+.notch #island[data-mode=open]{width:640px;height:calc(388px + var(--nh))}.notch #panel{height:calc(388px + var(--nh));padding-top:var(--nh)}
