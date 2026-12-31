@@ -2,8 +2,8 @@ const $ = s => document.querySelector(s), island = $('#island'), room = $('#room
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
 const btn = (text, onclick, cls = 'link', props = {}) => el('button', { type: 'button', textContent: text, onclick, className: cls, ...props });
 const run = (name, arg) => tapu.do(name, arg);
-const order = ['clip', 'notes', 'ask', 'send', 'shelf', 'music', 'today', 'timer', 'pc'];
-let S = null, tab = 'clip', mode = 'idle', filter = '', noteId = null, question = '', cooldown = 0, shrink, popTimer, message = '', popFrom = null, popAlert = false;
+const order = ['clip', 'notes', 'send', 'shelf', 'music', 'today', 'timer', 'pc'];
+let S = null, tab = 'clip', mode = 'idle', filter = '', noteId = null, cooldown = 0, shrink, popTimer, message = '', popFrom = null, popAlert = false;
 
 // ---------- opening and closing ----------
 function setMode(m) {
@@ -15,7 +15,10 @@ function setMode(m) {
   if (growing) run('mode', m).then(() => requestAnimationFrame(paint));
   else { paint(); cooldown = Date.now() + 450; shrink = setTimeout(() => run('mode', m), 340); }
 }
-const open = () => { clearTimeout(popTimer); if (mode !== 'open') { if (popFrom) { tab = popFrom; popFrom = null; } showPeek(); setMode('open'); render(); } };
+let openedAt = 0;
+// The click that opens the island must not also press what appears under the pointer.
+island.addEventListener('click', e => { if (Date.now() - openedAt < 380) { e.stopPropagation(); e.preventDefault(); } }, true);
+const open = () => { clearTimeout(popTimer); island.classList.remove('level'); if (mode !== 'open') { openedAt = Date.now(); if (popFrom) { tab = popFrom; popFrom = null; } showPeek(); setMode('open'); render(); } };
 const close = () => { if (mode === 'open') { message = ''; setMode('idle'); document.activeElement?.blur(); } };
 
 let hover;
@@ -58,6 +61,15 @@ function chime() {
   } catch { }
 }
 let alertTimer;
+// A slide from Tapu Edge
+const LEVEL_FACE = { volume: 'music', media: 'music', brightness: 'pc', tabs: 'pc', zoom: 'pc', desktops: 'pc' };
+tapu.on('level', l => {
+  if (mode === 'open' || (popAlert && mode === 'pop')) return;
+  const n = $('#level'), bar = l.level !== null; popFrom = null;
+  n.querySelector('b').textContent = l.text; n.querySelector('small').textContent = l.sub; n.querySelector('span').hidden = !bar; n.querySelector('i').style.width = (l.level || 0) * 100 + '%';
+  island.classList.add('level'); island.dataset.act = l.act; showPeek(LEVEL_FACE[l.act]); setMode('pop');
+  clearTimeout(popTimer); popTimer = setTimeout(() => { if (mode === 'pop') { setMode('idle'); setTimeout(() => { island.classList.remove('level'); showPeek(); }, 300); } }, 1100);
+});
 const popHere = (who, text) => onPop({ who, text });
 const onPop = p => {
   if (p.alert) chime();
@@ -66,9 +78,9 @@ const onPop = p => {
     return;
   }
   if (popAlert && mode === 'pop' && !p.alert) return;   // a reminder is more important than a copy notice
-  popAlert = !!p.alert; popFrom = p.who;
+  popAlert = !!p.alert; popFrom = p.who; island.classList.remove('level');
   $('#poptext').textContent = p.text; $('#island').classList.toggle('alert', popAlert); showPeek(p.who); setMode('pop');
-  clearTimeout(popTimer); popTimer = setTimeout(() => { popFrom = null; popAlert = false; island.classList.remove('alert'); if (mode === 'pop') { setMode('idle'); setTimeout(showPeek, 300); } }, p.alert ? 9000 : 2200);
+  clearTimeout(popTimer); popTimer = setTimeout(() => { popFrom = null; popAlert = false; island.classList.remove('alert'); if (mode === 'pop') { setMode('idle'); setTimeout(showPeek, 300); } }, p.alert ? 9000 : p.long ? 5000 : 2200);
 };
 tapu.on('pop', onPop);
 $('#alert').onclick = () => $('#alert').hidden = true;
@@ -132,17 +144,6 @@ const rooms = {
     area.dataset.keep = 'note' + cur.id; area.setAttribute('aria-label', 'Note');
     return [el('div', { className: 'notes' }, el('aside', {}, add, list),
       el('section', {}, area, el('div', { className: 'row' }, el('span', { className: 'grow' }), btn('Copy note', async () => { await run('copyText', cur.text); }), btn('Delete note', () => run('dropNote', cur.id)))))];
-  },
-  ask() {
-    const last = S.clips.filter(c => c.kind === 'text').sort((a, b) => b.at - a.at)[0];
-    const go = async q => { if (!q.trim()) return; const copied = await run('ask', q); question = ''; message = copied ? 'The text is long, so it is on your clipboard. Paste it in Claude.' : ''; render(); };
-    const area = el('textarea', { value: question, placeholder: 'Ask Claude anything', rows: 4, oninput: e => { question = e.target.value; ask.disabled = !question.trim(); }, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(question); } } });
-    area.dataset.keep = 'ask'; area.setAttribute('aria-label', 'Question');
-    const ask = btn('Ask Claude', () => go(question), 'btn', { disabled: !question.trim() });
-    const chip = (label, lead) => btn(label, () => go(lead + '\n\n' + last.text), '', { disabled: !last });
-    return [area, el('div', { className: 'row' }, el('p', { className: 'hint grow', textContent: message || 'Opens a new Claude chat in your browser.' }), ask),
-      el('div', { style: 'margin-top:auto' }, el('p', { className: 'last', style: 'margin:0 0 8px', textContent: last ? 'With your last copy: ' + last.text.trim().replace(/\s+/g, ' ').slice(0, 120) : 'Copy some text, then use one of these.' }),
-        el('div', { className: 'chips' }, chip('Explain it', 'Explain this in simple words:'), chip('Make it shorter', 'Make this shorter. Keep the meaning:'), chip('Fix the grammar', 'Fix the grammar and spelling. Return only the corrected text:'), chip('Write a reply', 'Write a short, friendly reply to this message:')))];
   },
   send() {
     const p = S.phone;

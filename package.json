@@ -1,7 +1,7 @@
 {
   "name": "tapu",
   "productName": "Tapu",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A small island at the top of your Windows screen",
   "license": "MIT",
   "main": "app/main.js",
@@ -9,14 +9,55 @@
   "scripts": {
     "start": "electron .",
     "pack": "electron-packager . Tapu --platform=win32 --arch=x64 --out=dist --overwrite --asar.unpack=**/*.ps1 --icon=app/icon.ico",
-    "pack:mac": "sh scripts/pack-mac.sh"
+    "pack:mac": "sh scripts/pack-mac.sh",
+    "setup:win": "electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "node-ical": "^0.28.0",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@electron/packager": "*",
-    "electron": "45.8.2"
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "homepage": "https://github.com/Nishan0879/tapu",
+  "build": {
+    "appId": "com.nishan0879.tapu",
+    "productName": "Tapu",
+    "directories": {
+      "output": "dist/setup",
+      "buildResources": "app"
+    },
+    "files": [
+      "app/**",
+      "package.json",
+      "LICENSE"
+    ],
+    "asarUnpack": [
+      "**/*.ps1"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "icon": "app/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Tapu-Setup.${ext}",
+      "shortcutName": "Tapu",
+      "uninstallDisplayName": "Tapu",
+      "createDesktopShortcut": false,
+      "differentialPackage": false
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Nishan0879",
+      "repo": "tapu"
+    }
   }
 }

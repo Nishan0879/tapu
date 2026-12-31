@@ -110,6 +110,34 @@ function Snapshot {
   }
   Send $o
 }
+# Messages from other apps. Only read while the user has this turned on. Nothing is saved.
+$listener = $null; $seen = @{}; $toastAt = [DateTime]::MinValue
+function StartToasts {
+  try {
+    $null = [Windows.UI.Notifications.Management.UserNotificationListener, Windows.UI.Notifications.Management, ContentType = WindowsRuntime]
+    $null = [Windows.UI.Notifications.UserNotification, Windows.UI.Notifications, ContentType = WindowsRuntime]
+    $l = [Windows.UI.Notifications.Management.UserNotificationListener]::Current
+    $access = Await ($l.RequestAccessAsync()) ([Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus])
+    if ([string]$access -ne 'Allowed') { throw 'Turn on: Windows Settings, Privacy & security, Notifications.' }
+    foreach ($n in (ReadToasts $l)) { $script:seen[[string]$n.Id] = $true }      # do not repeat old messages
+    $script:listener = $l
+  } catch { $script:listener = $null; Send @{ toastError = 'Tapu cannot read messages. ' + $_.Exception.Message } }
+}
+function ReadToasts($l) { Await ($l.GetNotificationsAsync([Windows.UI.Notifications.NotificationKinds]::Toast)) ([System.Collections.Generic.IReadOnlyList[Windows.UI.Notifications.UserNotification]]) }
+function CheckToasts {
+  $now = @{}
+  try { $list = ReadToasts $script:listener } catch { return }
+  foreach ($n in $list) {
+    $id = [string]$n.Id; $now[$id] = $true
+    if ($script:seen.ContainsKey($id)) { continue }
+    try {
+      $texts = @($n.Notification.Visual.GetBinding([Windows.UI.Notifications.KnownNotificationBindings]::ToastGeneric).GetTextElements() | ForEach-Object { $_.Text })
+      $name = ''; try { $name = [string]$n.AppInfo.DisplayInfo.DisplayName } catch { }
+      if ($texts.Count) { Send @{ toast = @{ app = $name; title = [string]$texts[0]; body = [string]$texts[1] } } }
+    } catch { }
+  }
+  $script:seen = $now
+}
 function Run($c) {
   switch ($c.c) {
     'toggle' { if ($script:session) { $null = $script:session.TryTogglePlayPauseAsync() } }
@@ -117,6 +145,7 @@ function Run($c) {
     'prev' { if ($script:session) { $null = $script:session.TrySkipPreviousAsync() } }
     'seek' { if ($script:session) { $null = $script:session.TryChangePlaybackPositionAsync([long]([double]$c.v * 10000000)) } }
     'vol' { [Tapu.Win]::SetVolume([int]$c.v) }
+    'toasts' { if ($c.v) { StartToasts } else { $script:listener = $null } }
     'mute' { [Tapu.Win]::SetMuted([bool]$c.v) }
     'bright' {
       $w = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods | Select-Object -First 1
@@ -135,6 +164,7 @@ while ($true) {
     $next = [DateTime]::UtcNow.AddMilliseconds(180)
     $read = $in.ReadLineAsync()
   }
+  if ($listener -and [DateTime]::UtcNow -ge $toastAt) { CheckToasts; $toastAt = [DateTime]::UtcNow.AddSeconds(2) }
   if ([DateTime]::UtcNow -ge $next) { Snapshot; $next = [DateTime]::UtcNow.AddSeconds(1) }
   Start-Sleep -Milliseconds 60
 }

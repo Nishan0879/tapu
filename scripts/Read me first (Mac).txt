@@ -28,5 +28,5 @@ NOT IN THE MAC VERSION
 - Brightness, and music from browsers. macOS does not permit them simply.
 
 PRIVACY
-Notes, pinned copies and the shelf list stay on your Mac. "Ask" sends your text
-to Claude in your browser. Weather sends your city to open-meteo.com.
+Notes, pinned copies and the shelf list stay on your Mac.
+Weather sends your city to open-meteo.com.

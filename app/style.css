@@ -87,3 +87,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;m
 .notch [data-mode=pop] #poptext{position:absolute;left:16px;right:16px;top:var(--nh);height:28px;line-height:24px;text-align:center}
 .notch #island.alert[data-mode=pop]{background:#000}.notch #island.alert[data-mode=pop] #poptext{color:#ffc24b}
 .notch #island[data-mode=open]{width:640px;height:calc(388px + var(--nh))}.notch #panel{height:calc(388px + var(--nh));padding-top:var(--nh)}
+/* a slide from Tapu Edge */
+#level{display:none;flex:1;align-items:center;gap:10px;min-width:0}.level[data-mode=pop] #level{display:flex}.level[data-mode=pop] #poptext{display:none}
+#level b{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:26px}#level span{flex:1;height:8px;border-radius:4px;background:#ffffff30;overflow:hidden}#level i{display:block;height:100%;border-radius:4px;background:#5fd0c0}#level small{font-size:12px;color:#b9c3cf;white-space:nowrap}#level small:empty{display:none}
+[data-act=brightness] #level i{background:#ffc24b}[data-act=media] #level i{background:#ff8b7e}

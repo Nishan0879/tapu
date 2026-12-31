@@ -129,17 +129,17 @@ const moreRooms = {
   pc() {
     const head = pick('pc', ['Status', 'Apps', 'Settings']), p = S.pc;
     if (sub.pc === 'Apps') {
-      const u = draft('site', { placeholder: 'Website, for example claude.ai' });
+      const u = draft('site', { placeholder: 'Website, for example youtube.com' });
       return [head, form(async () => { const v = u.value; if (!v.trim()) return; u.value = ''; message = await run('addSite', v) ? '' : 'This is not a web address.'; render(); }, u, add('Add site')),
         el('div', { className: 'list files' }, ...S.apps.map(a => el('div', { className: 'cell' }, el('button', { type: 'button', className: 'file app', title: a.url || a.path, onclick: async () => { message = await run('openApp', a.id); if (message) render(); else close(); } },
           a.icon ? el('img', { src: a.icon, alt: '' }) : el('i', { className: 'letter', textContent: a.name[0].toUpperCase() }), el('span', { textContent: a.name })), btn('Remove', () => run('dropApp', a.id), 'link x')))),
         el('p', { className: 'hint', textContent: message || S.mac ? 'Drag an app from the Applications folder onto this page to add it.' : 'Drag an app or shortcut from the desktop onto this page to add it.' })];
     }
     if (sub.pc === 'Settings') {
-      const s = S.settings, box = (label, on, act, off) => el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: on, disabled: !!off, onchange: act }), label);
+      const s = S.settings, u = S.update, box = (label, on, act, off) => el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: on, disabled: !!off, onchange: act }), label);
       const set = key => e => run('setting', { key, value: e.target.checked });
-      return [head, el('div', { className: 'checks' }, box('Keep the screen on', S.awake, () => run('awake')), box(S.mac ? 'Open at login' : 'Start with Windows', s.login, set('login'), !s.canLogin), box('Hide in full screen', s.hideFull, set('hideFull')), box('Show a notice when I copy', s.copyNotice, set('copyNotice')), box('Show finished downloads', s.downloadNotice, set('downloadNotice'))),
-        el('div', { className: 'row' }, el('span', { textContent: 'Position' }), el('div', { className: 'pick' }, ...['left', 'center', 'right'].map(v => { const b = btn(v[0].toUpperCase() + v.slice(1), () => run('setting', { key: 'align', value: v }), ''); b.setAttribute('aria-pressed', s.align === v); return b; }))),
+      return [head, el('div', { className: 'checks' }, ...[box('Keep the screen on', S.awake, () => run('awake')), box(S.mac ? 'Open at login' : 'Start with Windows', s.login, set('login'), !s.canLogin), box('Hide in full screen', s.hideFull, set('hideFull')), box('Show a notice when I copy', s.copyNotice, set('copyNotice')), box('Show finished downloads', s.downloadNotice, set('downloadNotice')), S.mac ? null : box('Show messages from other apps', s.appNotices, set('appNotices'))].filter(Boolean)),
+        el('div', { className: 'row' }, el('span', { textContent: 'Position' }), el('div', { className: 'pick' }, ...['left', 'center', 'right'].map(v => { const b = btn(v[0].toUpperCase() + v.slice(1), () => run('setting', { key: 'align', value: v }), ''); b.setAttribute('aria-pressed', s.align === v); return b; })), el('span', { className: 'grow' }), u.next && !u.busy ? btn(`Update to ${u.next}`, () => run('installUpdate'), 'btn') : btn(u.busy || u.error || `Version ${u.version}. Check for updates`, () => run('checkUpdate'), 'link')),
         el('div', { style: 'margin-top:auto' }, el('p', { style: 'margin:0 0 8px', textContent: S.mac ? 'Open in System Settings' : 'Open in Windows Settings' }), el('div', { className: 'chips' }, ...[['Wi-Fi', 'network-wifi'], ['Bluetooth', 'bluetooth'], ['Display', 'display'], [S.mac ? 'Night Shift' : 'Night light', 'nightlight'], ['Sound', 'sound'], ['Updates', 'windowsupdate']].map(([n, v]) => btn(n, () => run('winPage', v), ''))))];
     }
     return [head, live('stats', el('div', { className: 'meters' }, ...meters())), el('div', { style: 'margin-top:auto', className: 'sliders' }, volumeRow(),

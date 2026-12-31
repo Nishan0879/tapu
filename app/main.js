@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const QR = require('qrcode');
 const { createPhoneServer, addresses } = require('./phone');
 const startHelper = require('./helper'), today = require('./today');
-const os = require('os');
+const os = require('os'), startBridge = require('./bridge'), startUpdates = require('./update');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -20,9 +20,10 @@ let shownNotch = 0;
 
 let win, tray, mode = 'idle', hidden = false;
 let store = { notes: [], shelf: [], pins: [], align: 'center', pauseClip: false,
-  todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: !MAC };   // on a Mac this needs a permission, so it starts off
+  todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: !MAC, appNotices: false };   // on a Mac this needs a permission, so it starts off
 let clips = [];            // unpinned history lives in memory only
 let helper = null, pc = { media: null, mediaOk: false, vol: null, mute: false, bright: null, error: '' }, art = { key: '', url: '' }, fullHidden = false;
+let updates = null, updateState = { version: app.getVersion(), next: '', busy: '', error: '' };
 let timer = null, watch = null, events = [], calError = '', weather = null, weatherError = '', awake = null, download = null;
 let phone = null, addrIndex = 0, outText = '', phoneInfo = { on: false };
 
@@ -92,8 +93,8 @@ const state = () => ({
   clips: clips.map(({ png, ...c }) => c), notes: store.notes, pauseClip: store.pauseClip,
   mac: MAC, notch: shownNotch, shelf: store.shelf, phone: phoneInfo, outText, hotkey: 'Ctrl+Shift+Space',
   pc, art, timer, watch, todos: store.todos, reminders: store.reminders, zones: store.zones, apps: store.apps,
-  events, calOn: !!store.cal, calError, weather, weatherError, city: store.city?.name || '', download, awake: awake !== null,
-  settings: { align: store.align, hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
+  events, calOn: !!store.cal, calError, weather, weatherError, city: store.city?.name || '', download, awake: awake !== null, update: updateState,
+  settings: { align: store.align, hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, appNotices: store.appNotices, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
 });
 const push = () => send('state', state());
 
@@ -207,6 +208,8 @@ function startWindows() {
       if (m.log) return console.log('helper', m.log);
       if (MAC && m.media && m.media.key !== art.key) loadArt(m.media);
       if (m.note !== undefined && m.note !== pc.note) { pc.note = m.note; push(); }
+      if (m.toast) { if (store.appNotices) send('pop', { who: 'pc', text: [m.toast.app, m.toast.title, m.toast.body].filter(Boolean).map(t => String(t).replace(/\s+/g, ' ').slice(0, 80)).join(': '), long: true }); return; }
+      if ('toastError' in m) { store.appNotices = false; pc.note = m.toastError; save(); send('pop', { who: 'pc', text: m.toastError, long: true }); return push(); }
       if ('bright' in m) { pc.bright = m.bright; return push(); }
       if ('art' in m) {
         // the cover format is not stated, so let Electron decode it
@@ -379,11 +382,12 @@ const actions = {
   openApp: i => { const a = store.apps.find(a => a.id === i); if (a) return a.url ? shell.openExternal(a.url).then(() => '') : shell.openPath(a.path); },
   dropApp: i => { store.apps = store.apps.filter(a => a.id !== i); save(); push(); },
   winPage: p => { if (PAGES.includes(p)) return shell.openExternal(MAC ? 'x-apple.systempreferences:' + MAC_PAGES[p] : 'ms-settings:' + p); },
+  checkUpdate: () => updates.check(true), installUpdate: () => updates.install(),
   awake: () => { if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; } else awake = powerSaveBlocker.start('prevent-display-sleep'); push(); },
   setting: ({ key, value }) => {
     if (key === 'login') app.setLoginItemSettings({ openAtLogin: !!value });
     else if (key === 'align' && ['left', 'center', 'right'].includes(value)) { store.align = value; place(); }
-    else if (['hideFull', 'copyNotice', 'downloadNotice'].includes(key)) { store[key] = !!value; if (key === 'hideFull') spaces(); if (key === 'downloadNotice') watchDownloads(); }
+    else if (['hideFull', 'copyNotice', 'downloadNotice', 'appNotices'].includes(key)) { store[key] = !!value; if (key === 'hideFull') spaces(); if (key === 'downloadNotice') watchDownloads(); if (key === 'appNotices') helper?.send({ c: 'toasts', v: !!value }); }
     save(); push(); buildTray();
   },
   openLink: i => { const c = clipById(i), u = c?.kind === 'text' && /^https?:\/\/\S+$/i.test(c.text.trim()) && webUrl(c.text); if (u) return shell.openExternal(u); },
@@ -400,14 +404,7 @@ const actions = {
   dropFile: i => { store.shelf = store.shelf.filter(f => f.id !== i); save(); push(); },
   phoneOn, phoneOff,
   phoneNext: () => { addrIndex++; return phoneRefresh(); },
-  outText: t => { outText = String(t).slice(0, 200000); },
-  ask: async q => {
-    q = String(q);
-    let url = 'https://claude.ai/new?q=' + encodeURIComponent(q), copied = false;
-    if (url.length > 6000) { await copyClip({ kind: 'text', text: q }); url = 'https://claude.ai/new'; copied = true; }
-    await shell.openExternal(url);
-    return copied;
-  }
+  outText: t => { outText = String(t).slice(0, 200000); }
 };
 ipcMain.handle('do', (e, name, arg) => {
   if (e.sender !== win?.webContents || !Object.hasOwn(actions, name)) throw new Error('unknown action');
@@ -456,6 +453,15 @@ app.whenReady().then(async () => {
   globalShortcut.register(HOTKEY, toggle);
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, place);
   startWindows(); watchDownloads();
+  if (store.appNotices && !MAC) helper?.send({ c: 'toasts', v: true });
+  startBridge({ canShow: () => mode !== 'open' && !hidden && !fullHidden, onLevel: l => send('level', l), onOpen: toggle });
+  let toldVersion = '';
+  updates = startUpdates({ openPage: u => shell.openExternal(u), onChange: s => { updateState = s; push(); if (s.next && s.next !== toldVersion) { toldVersion = s.next; send('pop', { who: 'pc', text: `Tapu ${s.next} is ready to install` }); } } });
+  if (app.isPackaged && process.platform === 'win32') {   // Tapu moved (for example from the zip to the installer): start this copy with Windows, not the old one
+    const old = (app.getLoginItemSettings().launchItems || []).find(i => i.name === `electron.app.${app.getName()}` && i.path.toLowerCase() !== process.execPath.toLowerCase());
+    if (old) app.setLoginItemSettings({ openAtLogin: true, enabled: old.enabled });
+  }
+  if (app.isPackaged) { setTimeout(() => updates.check(), 20000); setInterval(() => updates.check(), 12 * 36e5); }
   setInterval(tick, 500);
   refreshCalendar(); refreshWeather();
   setInterval(refreshCalendar, 10 * 6e4); setInterval(refreshWeather, 30 * 6e4);

@@ -1,0 +1,47 @@
+// Runs on a real Windows machine (GitHub Actions): installs Tapu, uses it, connects Tapu Edge, updates and uninstalls.
+import { _electron } from 'playwright-core';
+import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import os from 'node:os';
+import { execFileSync, spawn, execSync } from 'node:child_process';
+const out = 'test-results/windows'; fs.mkdirSync(out, { recursive: true });
+const lines = [`Windows ${os.release()}`], S = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0; const say = l => { lines.push(l); console.log(l); fs.writeFileSync(out + '/result.txt', lines.join('\n') + '\n'); };
+const check = async (name, fn, must = true) => { try { const r = await fn(); if (r === false) throw new Error('not true'); say(`PASS  ${name}${typeof r === 'string' ? '  (' + r + ')' : ''}`); } catch (e) { if (must) failed++; say(`${must ? 'FAIL' : 'NOT POSSIBLE HERE'}  ${name}: ${String(e.message).split('\n')[0].slice(0, 300)}`); } };
+const until = async (fn, ms = 15000) => { const t = Date.now(); for (;;) { const r = await fn(); if (r) return r; if (Date.now() - t > ms) throw new Error('waited too long'); await S(250); } };
+const ps = c => execFileSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8' }).trim();
+const dir = path.join(process.env.LOCALAPPDATA, 'Programs', 'Tapu'), exe = path.join(dir, 'Tapu.exe'), run = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+await check('the installer works', async () => { execFileSync('dist\\setup\\Tapu-Setup.exe', ['/S']); await until(() => fs.existsSync(exe)); return ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`); });
+ps(`Set-ItemProperty '${run}' 'electron.app.Tapu' 'C:\\old\\Tapu.exe'`);
+const app = await _electron.launch({ executablePath: exe }), w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(e.message)); await S(6000);
+const shot = n => w.screenshot({ path: `${out}/${n}.png` });
+await check('an old "Start with Windows" entry moves to the installed copy', () => ps(`(Get-ItemProperty '${run}').'electron.app.Tapu'`).toLowerCase().includes('programs\\tapu'));
+await check('Ask Claude is gone', async () => await w.evaluate(() => !order.includes('ask') && order.length === 8 && !HELPERS.ask));
+await check('a copy from another program shows in Tapu', async () => { ps("Set-Clipboard 'hello from Windows'"); await until(() => w.evaluate(() => S.clips.some(c => c.text === 'hello from Windows'))); });
+await check('a fast click opens the first helper', async () => { await w.mouse.move(75, 12); await w.mouse.down(); await S(60); await w.mouse.up(); await S(700); const t = await w.evaluate(() => [mode, tab].join()); await shot('open'); await w.keyboard.press('Escape'); await S(900); if (t !== 'open,clip') throw new Error(t); });
+await check('the Windows helper script answers', async () => JSON.stringify(await until(() => w.evaluate(() => S.pc && Object.keys(S.pc).length ? S.pc : null))).slice(0, 240));
+// Tapu Edge, the real program, through the real pipe
+const heard = () => w.evaluate(() => { const n = document.querySelector('#level'); return { act: document.querySelector('#island').dataset.act, text: n.querySelector('b').textContent, mode }; });
+for (const [edge, act] of [['top', 'tabs'], ['left', 'brightness'], ['bottom', 'media'], ['right', 'volume']]) await check(`Tapu Edge: a slide on the ${edge} edge shows in the island`, async () => {
+  const p = spawn('edge\\TapuEdge.exe', ['--hidden', '--demo', edge], { stdio: 'ignore' });
+  try { const h = await until(async () => { const x = await heard(); return x.act === act && x.mode === 'pop' ? x : null; }, 8000); await S(300); await shot('edge-' + edge); return JSON.stringify(h); } finally { p.kill(); await S(2500); }
+});
+// messages from other apps
+await check('messages from other apps show in the island', async () => {
+  await w.evaluate(() => tapu.do('setting', { key: 'appNotices', value: true })); await S(5000);
+  const note = await w.evaluate(() => S.settings.appNotices ? '' : document.querySelector('#poptext').textContent); if (note) throw new Error(note);
+  ps(`$null=[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];$x=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent('ToastText02');$t=$x.GetElementsByTagName('text');$null=$t.Item(0).AppendChild($x.CreateTextNode('Maya'));$null=$t.Item(1).AppendChild($x.CreateTextNode('Dinner at 7?'));[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))`);
+  const t = await until(() => w.evaluate(() => { const x = document.querySelector('#poptext').textContent; return x.includes('Dinner') ? x : ''; })); await shot('message'); return t;
+}, false);
+await check('no errors in the window', () => { if (errs.length) throw new Error(errs.join(' | ')); });
+// update from a local copy of the release page
+const feed = http.createServer((q, r) => { const f = path.join('feed', path.basename(new URL(q.url, 'http://x').pathname)); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'Content-Length': fs.statSync(f).size }); fs.createReadStream(f).pipe(r); }).listen(8123, '127.0.0.1');
+await check('the update button installs the new version', async () => {
+  fs.writeFileSync(path.join(dir, 'resources', 'app-update.yml'), 'provider: generic\nurl: http://127.0.0.1:8123/\nupdaterCacheDirName: tapu-updater\n');
+  await app.evaluate(() => { const f = globalThis.fetch; globalThis.fetch = (u, o) => String(u).includes('api.github.com') ? Promise.resolve(new Response('{"tag_name":"v0.4.9"}')) : f(u, o); });
+  await w.evaluate(() => tapu.do('checkUpdate')); await until(() => w.evaluate(() => S.update.next === '0.4.9')); await w.evaluate(() => { open(); go('pc'); sub.pc = 'Settings'; render(); }); await S(900); await shot('update');
+  w.evaluate(() => tapu.do('installUpdate')).catch(() => { });
+  return await until(() => { try { const v = ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`); return v.startsWith('0.4.9') && v; } catch { return ''; } }, 120000);
+});
+await check('Tapu starts again after the update', () => until(() => Number(ps("@(Get-Process Tapu -ErrorAction SilentlyContinue).Count")) > 0, 30000).then(() => true));
+feed.close(); feed.closeAllConnections();
+await check('uninstall removes the program', async () => { await S(4000); execFileSync(path.join(dir, 'Uninstall Tapu.exe'), ['/S']); await until(() => !fs.existsSync(exe), 60000); });
+say(failed ? `${failed} failed` : 'All necessary checks pass'); process.exit(failed ? 1 : 0);

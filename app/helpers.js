@@ -5,8 +5,6 @@ const HELPERS = {
     `<ellipse cx="24" cy="38" rx="18" ry="7.5" fill="#3f8a62"/><ellipse cx="24" cy="25.5" rx="15" ry="9.5" fill="#7cc49a"/><ellipse cx="25" cy="10.5" rx="8" ry="5" fill="#b9e3c9"/>${eyes(18.5, 29.5, 25)}` },
   notes: { name: 'Notes', color: '#ffc24b', art: // a sun sitting low
     `<g stroke="#e58f13" stroke-width="4" stroke-linecap="round"><path d="M24 4v5M7.5 11l3.6 3.6M40.500 11l-3.600 3.600M2.500 28h4.500M41 28h4.500"/></g><path d="M9 40a15 15 0 1 1 30 0z" fill="#ffc24b"/><path d="M4 41.500h40" stroke="#e58f13" stroke-width="4" stroke-linecap="round"/>${eyes(18, 30, 31)}` },
-  ask: { name: 'Ask', color: '#b9a5f5', art: // an owl-ish bird
-    `<path d="M8 8l9 5h14l9-5v20a16 16 0 0 1-32 0z" fill="#b9a5f5"/><path d="M8 24c5 0 8 6 8 17A16 16 0 0 1 8 28zM40 24c-5 0-8 6-8 17a16 16 0 0 0 8-13z" fill="#7c62cf"/><path d="M21 28h6l-3 5z" fill="#ffc24b"/>${eyes(17.5, 30.5, 22)}` },
   send: { name: 'Phone', color: '#8ccbee', art: // a boat
     `<path d="M22 3v20H8z" fill="#e4f4fd"/><path d="M26 7v16h12z" fill="#b9dff4"/><path d="M3 26h42l-7 14a4 4 0 0 1-3.500 2H13.500A4 4 0 0 1 10 40z" fill="#8ccbee"/><path d="M8 36h32l-2 4a4 4 0 0 1-3.500 2H13.500A4 4 0 0 1 10 40z" fill="#3b8fc0"/>${eyes(18, 30, 31)}` },
   shelf: { name: 'Shelf', color: '#ff9a94', art: // a crab
