@@ -27,10 +27,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, zip: Tapu-Mac-Apple-chip, name: apple-chip }
+          - { os: macos-14, zip: Tapu-Mac-Apple-chip, name: apple-chip }
           - { os: macos-15-intel, zip: Tapu-Mac-Intel, name: intel }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
