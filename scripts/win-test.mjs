@@ -26,11 +26,20 @@ for (const [edge, act] of [['top', 'tabs'], ['left', 'brightness'], ['bottom', '
   try { const h = await until(async () => { const x = await heard(); return x.act === act && x.mode === 'pop' ? x : null; }, 8000); await S(300); await shot('edge-' + edge); return JSON.stringify(h); } finally { p.kill(); await S(2500); }
 });
 // messages from other apps
+// the test machine blocks access to notifications; allow it, as a user does in Windows Settings
+for (const root of ['HKCU', 'HKLM']) for (const k of ['', '\\NonPackaged']) try { execFileSync('reg', ['add', root + '\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\userNotificationListener' + k, '/v', 'Value', '/d', 'Allow', '/f'], { stdio: 'ignore' }); } catch { }
 await check('messages from other apps show in the island', async () => {
   await w.evaluate(() => tapu.do('setting', { key: 'appNotices', value: true })); await S(5000);
   const note = await w.evaluate(() => S.settings.appNotices ? '' : document.querySelector('#poptext').textContent); if (note) throw new Error(note);
   ps(`$null=[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];$x=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent('ToastText02');$t=$x.GetElementsByTagName('text');$null=$t.Item(0).AppendChild($x.CreateTextNode('Maya'));$null=$t.Item(1).AppendChild($x.CreateTextNode('Dinner at 7?'));[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))`);
   const t = await until(() => w.evaluate(() => { const x = document.querySelector('#poptext').textContent; return x.includes('Dinner') ? x : ''; })); await shot('message'); return t;
+}, false);
+await check('a click on the message opens its app', async () => {
+  const count = () => Number(ps('@(Get-Process powershell).Count')), before = count();
+  if (!await w.evaluate(() => popMsg && mode === 'pop')) throw new Error('no message with an app');
+  await w.mouse.move(120, 12); await S(8000); if (!await w.evaluate(() => mode === 'pop')) throw new Error('the message did not wait'); await shot('message-hover');
+  await w.mouse.down(); await w.mouse.up(); await S(500); const m = await w.evaluate(() => mode); if (m === 'open') throw new Error('the island opened');
+  await until(() => count() > before, 20000); await w.mouse.move(500, 390); return 'PowerShell opened';
 }, false);
 await check('no errors in the window', () => { if (errs.length) throw new Error(errs.join(' | ')); });
 // update from a local copy of the release page

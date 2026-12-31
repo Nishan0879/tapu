@@ -120,6 +120,7 @@ function StartToasts {
     $access = Await ($l.RequestAccessAsync()) ([Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus])
     if ([string]$access -ne 'Allowed') { throw 'Turn on: Windows Settings, Privacy & security, Notifications.' }
     foreach ($n in (ReadToasts $l)) { $script:seen[[string]$n.Id] = $true }      # do not repeat old messages
+    $script:appsFolder = (New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder')
     $script:listener = $l
   } catch { $script:listener = $null; Send @{ toastError = 'Tapu cannot read messages. ' + $_.Exception.Message } }
 }
@@ -133,7 +134,9 @@ function CheckToasts {
     try {
       $texts = @($n.Notification.Visual.GetBinding([Windows.UI.Notifications.KnownNotificationBindings]::ToastGeneric).GetTextElements() | ForEach-Object { $_.Text })
       $name = ''; try { $name = [string]$n.AppInfo.DisplayInfo.DisplayName } catch { }
-      if ($texts.Count) { Send @{ toast = @{ app = $name; title = [string]$texts[0]; body = [string]$texts[1] } } }
+      # the app to open with a click; empty if Windows has no app with this name
+      $open = ''; try { $a = [string]$n.AppInfo.AppUserModelId; if ($a -and $script:appsFolder.ParseName($a)) { $open = $a } } catch { }
+      if ($texts.Count) { Send @{ toast = @{ open = $open; app = $name; title = [string]$texts[0]; body = [string]$texts[1] } } }
     } catch { }
   }
   $script:seen = $now

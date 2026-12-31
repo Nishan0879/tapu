@@ -3,7 +3,7 @@ const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.crea
 const btn = (text, onclick, cls = 'link', props = {}) => el('button', { type: 'button', textContent: text, onclick, className: cls, ...props });
 const run = (name, arg) => tapu.do(name, arg);
 const order = ['clip', 'notes', 'send', 'shelf', 'music', 'today', 'timer', 'pc'];
-let S = null, tab = 'clip', mode = 'idle', filter = '', noteId = null, cooldown = 0, shrink, popTimer, message = '', popFrom = null, popAlert = false;
+let S = null, tab = 'clip', mode = 'idle', filter = '', noteId = null, cooldown = 0, shrink, popTimer, message = '', popFrom = null, popAlert = false, popMsg = 0;
 
 // ---------- opening and closing ----------
 function setMode(m) {
@@ -18,15 +18,20 @@ function setMode(m) {
 let openedAt = 0;
 // The click that opens the island must not also press what appears under the pointer.
 island.addEventListener('click', e => { if (Date.now() - openedAt < 380) { e.stopPropagation(); e.preventDefault(); } }, true);
-const open = () => { clearTimeout(popTimer); island.classList.remove('level'); if (mode !== 'open') { openedAt = Date.now(); if (popFrom) { tab = popFrom; popFrom = null; } showPeek(); setMode('open'); render(); } };
+const open = () => { clearTimeout(popTimer); popMsg = 0; island.classList.remove('level', 'message'); if (mode !== 'open') { openedAt = Date.now(); if (popFrom) { tab = popFrom; popFrom = null; } showPeek(); setMode('open'); render(); } };
 const close = () => { if (mode === 'open') { message = ''; setMode('idle'); document.activeElement?.blur(); } };
 
 let hover;
-island.addEventListener('mouseenter', () => { if (mode !== 'open' && Date.now() > cooldown) hover = setTimeout(open, 130); });
-island.addEventListener('mouseleave', () => clearTimeout(hover));
+// A message waits while the pointer is on it, so there is time to click it.
+const onMessage = () => popMsg && mode === 'pop';
+const endPop = () => { popFrom = null; popAlert = false; popMsg = 0; island.classList.remove('alert', 'message'); if (mode === 'pop') { setMode('idle'); setTimeout(showPeek, 300); } };
+island.addEventListener('mouseenter', () => { if (onMessage()) return clearTimeout(popTimer); if (mode !== 'open' && Date.now() > cooldown) hover = setTimeout(open, 130); });
+island.addEventListener('mouseleave', () => { clearTimeout(hover); if (onMessage()) { clearTimeout(popTimer); popTimer = setTimeout(endPop, 1500); } });
 island.addEventListener('mousedown', e => {
   if (e.button === 1 && mode !== 'open') { e.preventDefault(); return run('media', 'toggle'); }
-  clearTimeout(hover); open(); run('focus'); });
+  clearTimeout(hover);
+  if (onMessage()) { if (e.button) return; run('openMessage', popMsg); clearTimeout(popTimer); cooldown = Date.now() + 1200; return endPop(); }
+  open(); run('focus'); });
 tapu.on('blur', close); tapu.on('leave', close);
 tapu.on('toggle', () => mode === 'open' ? close() : open());
 addEventListener('keydown', e => {
@@ -64,7 +69,7 @@ let alertTimer;
 // A slide from Tapu Edge
 const LEVEL_FACE = { volume: 'music', media: 'music', brightness: 'pc', tabs: 'pc', zoom: 'pc', desktops: 'pc' };
 tapu.on('level', l => {
-  if (mode === 'open' || (popAlert && mode === 'pop')) return;
+  if (mode === 'open' || onMessage() || (popAlert && mode === 'pop')) return;
   const n = $('#level'), bar = l.level !== null; popFrom = null;
   n.querySelector('b').textContent = l.text; n.querySelector('small').textContent = l.sub; n.querySelector('span').hidden = !bar; n.querySelector('i').style.width = (l.level || 0) * 100 + '%';
   island.classList.add('level'); island.dataset.act = l.act; showPeek(LEVEL_FACE[l.act]); setMode('pop');
@@ -78,9 +83,10 @@ const onPop = p => {
     return;
   }
   if (popAlert && mode === 'pop' && !p.alert) return;   // a reminder is more important than a copy notice
-  popAlert = !!p.alert; popFrom = p.who; island.classList.remove('level');
+  if (onMessage() && !p.msg && !p.alert) return;   // so is a message
+  popAlert = !!p.alert; popFrom = p.who; popMsg = p.msg || 0; island.classList.remove('level'); island.classList.toggle('message', !!popMsg);
   $('#poptext').textContent = p.text; $('#island').classList.toggle('alert', popAlert); showPeek(p.who); setMode('pop');
-  clearTimeout(popTimer); popTimer = setTimeout(() => { popFrom = null; popAlert = false; island.classList.remove('alert'); if (mode === 'pop') { setMode('idle'); setTimeout(showPeek, 300); } }, p.alert ? 9000 : p.long ? 5000 : 2200);
+  clearTimeout(popTimer); if (!(popMsg && island.matches(':hover'))) popTimer = setTimeout(endPop, p.alert ? 9000 : popMsg ? 7000 : p.long ? 5000 : 2200);
 };
 tapu.on('pop', onPop);
 $('#alert').onclick = () => $('#alert').hidden = true;

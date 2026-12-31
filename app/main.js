@@ -79,6 +79,12 @@ function spaces() { if (MAC) win.setVisibleOnAllWorkspaces(true, { visibleOnFull
 const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 
 // Close a hover-opened island when the pointer leaves it. A clicked (focused) island stays open.
+// The app of each of the last messages, for a click on the message. The window gets only a number, not the app.
+const messages = new Map(); let messageNo = 0;
+const keepMessage = app => {
+  if (typeof app !== 'string' || !app || app.length > 250 || /["',\/\x00-\x1f]/.test(app)) return 0;
+  messages.set(++messageNo, app); messages.delete(messageNo - 10); return messageNo;
+};
 let outside = 0;
 setInterval(() => {
   if (mode !== 'open' || !win || win.isFocused()) { outside = 0; return; }
@@ -208,7 +214,7 @@ function startWindows() {
       if (m.log) return console.log('helper', m.log);
       if (MAC && m.media && m.media.key !== art.key) loadArt(m.media);
       if (m.note !== undefined && m.note !== pc.note) { pc.note = m.note; push(); }
-      if (m.toast) { if (store.appNotices) send('pop', { who: 'pc', text: [m.toast.app, m.toast.title, m.toast.body].filter(Boolean).map(t => String(t).replace(/\s+/g, ' ').slice(0, 80)).join(': '), long: true }); return; }
+      if (m.toast) { if (store.appNotices) send('pop', { msg: keepMessage(m.toast.open), who: 'pc', text: [m.toast.app, m.toast.title, m.toast.body].filter(Boolean).map(t => String(t).replace(/\s+/g, ' ').slice(0, 80)).join(': '), long: true }); return; }
       if ('toastError' in m) { store.appNotices = false; pc.note = m.toastError; save(); send('pop', { who: 'pc', text: m.toastError, long: true }); return push(); }
       if ('bright' in m) { pc.bright = m.bright; return push(); }
       if ('art' in m) {
@@ -382,6 +388,12 @@ const actions = {
   openApp: i => { const a = store.apps.find(a => a.id === i); if (a) return a.url ? shell.openExternal(a.url).then(() => '') : shell.openPath(a.path); },
   dropApp: i => { store.apps = store.apps.filter(a => a.id !== i); save(); push(); },
   winPage: p => { if (PAGES.includes(p)) return shell.openExternal(MAC ? 'x-apple.systempreferences:' + MAC_PAGES[p] : 'ms-settings:' + p); },
+  openMessage: n => {
+    const app = messages.get(n); if (!app || process.platform !== 'win32') return false;
+    messages.delete(n);
+    require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe'), ['shell:AppsFolder\\' + app], { stdio: 'ignore' }).on('error', () => { });
+    return true;
+  },
   checkUpdate: () => updates.check(true), installUpdate: () => updates.install(),
   awake: () => { if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; } else awake = powerSaveBlocker.start('prevent-display-sleep'); push(); },
   setting: ({ key, value }) => {
