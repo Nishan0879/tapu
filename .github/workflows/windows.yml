@@ -19,9 +19,10 @@ jobs:
         with: { python-version: '3.12' }
       - run: npm ci
       - name: Build two versions, to test an update
+        shell: bash
         run: |
           npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=0.4.9
-          mkdir feed; copy dist\setup\Tapu-Setup.exe feed\; copy dist\setup\latest.yml feed\
+          mkdir feed && cp dist/setup/Tapu-Setup.exe dist/setup/latest.yml feed/
           npm run setup:win
       - name: Build Tapu Edge
         shell: bash
