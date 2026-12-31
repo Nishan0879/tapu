@@ -27,7 +27,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-14, zip: Tapu-Mac-Apple-chip, name: apple-chip }
+          - { os: macos-latest, zip: Tapu-Mac-Apple-chip, name: apple-chip }
+          - { os: macos-26, zip: Tapu-Mac-Apple-chip, name: apple-chip-macos26 }
           - { os: macos-15-intel, zip: Tapu-Mac-Intel, name: intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
