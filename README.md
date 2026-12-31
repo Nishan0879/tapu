@@ -19,7 +19,7 @@
 | Timer | Focus timer, stopwatch, reminders and world clocks |
 | PC | Processor, memory, disk, brightness, app launcher and settings |
 
-It can also show finished downloads, and messages from other apps if you turn that on.
+It can also show finished downloads, and messages from other apps if you turn that on. Click a message to open its app.
 
 With [Tapu Edge](https://github.com/Nishan0879/kinara), your touchpad edges control volume, brightness, video position and tabs, and the slides can show in the island.
 
@@ -57,7 +57,7 @@ To make the installer, run `npm run setup:win`. The result is in `dist/setup`.
 
 ## Status
 
-Version 0.4, an early release. Each version is installed, used, updated and removed automatically on a real Windows machine. Music, volume and messages from other apps need more testing on real PCs. Please open an issue if something fails.
+Version 0.4, an early release. Each version is installed, used, updated and removed automatically on a real Windows machine. Music and volume need more testing on real PCs. Please open an issue if something fails.
 
 ## License
 
