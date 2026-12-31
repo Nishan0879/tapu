@@ -458,8 +458,10 @@ app.whenReady().then(async () => {
   let toldVersion = '';
   updates = startUpdates({ openPage: u => shell.openExternal(u), onChange: s => { updateState = s; push(); if (s.next && s.next !== toldVersion) { toldVersion = s.next; send('pop', { who: 'pc', text: `Tapu ${s.next} is ready to install` }); } } });
   if (app.isPackaged && process.platform === 'win32') {   // Tapu moved (for example from the zip to the installer): start this copy with Windows, not the old one
-    const old = (app.getLoginItemSettings().launchItems || []).find(i => i.name === `electron.app.${app.getName()}` && i.path.toLowerCase() !== process.execPath.toLowerCase());
-    if (old) app.setLoginItemSettings({ openAtLogin: true, enabled: old.enabled });
+    const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', name = 'electron.app.' + app.getName(), { execFile } = require('child_process');
+    execFile('reg', ['query', key, '/v', name], { windowsHide: true }, (e, text) => {
+      if (!e && !text.toLowerCase().includes(process.execPath.toLowerCase())) execFile('reg', ['add', key, '/v', name, '/d', `"${process.execPath}"`, '/f'], { windowsHide: true }, () => { });
+    });
   }
   if (app.isPackaged) { setTimeout(() => updates.check(), 20000); setInterval(() => updates.check(), 12 * 36e5); }
   setInterval(tick, 500);
