@@ -18,6 +18,11 @@ await check('Ask Claude is gone', async () => await w.evaluate(() => !order.incl
 await check('a copy from another program shows in Tapu', async () => { ps("Set-Clipboard 'hello from Windows'"); await until(() => w.evaluate(() => S.clips.some(c => c.text === 'hello from Windows'))); });
 await check('a fast click opens the first helper', async () => { await w.mouse.move(75, 12); await w.mouse.down(); await S(60); await w.mouse.up(); await S(700); const t = await w.evaluate(() => [mode, tab].join()); await shot('open'); await w.keyboard.press('Escape'); await S(900); if (t !== 'open,clip') throw new Error(t); });
 await check('the Windows helper script answers', async () => JSON.stringify(await until(() => w.evaluate(() => S.pc && Object.keys(S.pc).length ? S.pc : null))).slice(0, 240));
+await check('the PC page: monitors', async () => JSON.stringify(await w.evaluate(() => S.monitors.map(m => [m.name, m.known, m.bright]))));
+await check('Windows and Tapu agree on the place of each monitor', async () => await until(() => w.evaluate(() => S.monitors.length > 0 && S.monitors.every(m => m.known))));
+const pad = spawn('charmap.exe', [], { stdio: 'ignore' }); await S(2500);
+await check('the PC page: open apps and internet speed', async () => { const r = await until(async () => { const s = await w.evaluate(() => run('stats')); return s.apps.some(a => /charmap/i.test(a.id)) && s.speed ? s : null; }, 30000); await w.evaluate(() => { open(); go('pc'); sub.pc = 'Status'; render(); }); await S(500); await shot('pc'); await w.evaluate(() => close()); await S(900); return JSON.stringify([r.speed, r.apps]).slice(0, 230); });
+await check('the PC page: close an app', async () => { await w.evaluate(() => run('closeApp', 'charmap')); await until(() => pad.exitCode !== null); });
 // Tapu Edge, the real program, through the real pipe
 execFileSync('reg', ['add', 'HKCU\\Software\\TapuEdge', '/v', 'SlidesInIsland', '/t', 'REG_DWORD', '/d', '1', '/f']);   // off by default
 const heard = () => w.evaluate(() => { const n = document.querySelector('#level'); return { act: document.querySelector('#island').dataset.act, text: n.querySelector('b').textContent, mode }; });

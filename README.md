@@ -17,7 +17,7 @@
 | Music | Play, pause, skip, seek and volume |
 | Today | Calendar (iCal link), to-do list and weather |
 | Timer | Focus timer, stopwatch, reminders and world clocks |
-| PC | Processor, memory, disk, brightness, app launcher and settings |
+| PC | Processor, memory, disk, internet speed, the largest open apps, brightness of each monitor, app launcher and settings |
 
 It can also show finished downloads, and messages from other apps if you turn that on. Click a message to open its app.
 
@@ -57,7 +57,7 @@ To make the installer, run `npm run setup:win`. The result is in `dist/setup`.
 
 ## Status
 
-Version 0.4, an early release. Each version is installed, used, updated and removed automatically on a real Windows machine. Music and volume need more testing on real PCs. Please open an issue if something fails.
+Version 0.5, an early release. Each version is installed, used, updated and removed automatically on a real Windows machine. Music and volume need more testing on real PCs. Please open an issue if something fails.
 
 ## License
 

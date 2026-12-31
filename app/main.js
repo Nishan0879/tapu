@@ -20,10 +20,11 @@ let shownNotch = 0;
 
 let win, tray, mode = 'idle', hidden = false;
 let store = { notes: [], shelf: [], pins: [], align: 'center', pauseClip: false,
-  todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: !MAC, appNotices: false };   // on a Mac this needs a permission, so it starts off
+  todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: !MAC, appNotices: false, screen: '' };   // on a Mac this needs a permission, so it starts off
 let clips = [];            // unpinned history lives in memory only
 let helper = null, pc = { media: null, mediaOk: false, vol: null, mute: false, bright: null, error: '' }, art = { key: '', url: '' }, fullHidden = false;
 let updates = null, updateState = { version: app.getVersion(), next: '', busy: '', error: '' };
+let monitorTimer = null;
 let timer = null, watch = null, events = [], calError = '', weather = null, weatherError = '', awake = null, download = null;
 let phone = null, addrIndex = 0, outText = '', phoneInfo = { on: false };
 
@@ -47,10 +48,27 @@ function saveNow() {
 }
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); };
 
+// ---------- monitors ----------
+let shownOn = 0;   // the monitor that shows the island
+const withMouse = () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+function islandDisplay() {
+  const all = screen.getAllDisplays();
+  return store.screen === 'mouse' ? withMouse() : all.find(d => String(d.id) === store.screen) || screen.getPrimaryDisplay();
+}
+// Left to right: "Left monitor", "Right monitor". Windows gives pixels, Electron gives scaled units, so compare in pixels.
+function monitors() {
+  const all = screen.getAllDisplays(), beside = all.length === 2 && Math.abs(all[0].bounds.x - all[1].bounds.x) >= Math.abs(all[0].bounds.y - all[1].bounds.y);
+  const names = all.length === 1 ? ['Monitor'] : all.length === 2 ? (beside ? ['Left monitor', 'Right monitor'] : ['Upper monitor', 'Lower monitor']) : all.map((_, i) => 'Monitor ' + (i + 1));
+  return [...all].sort((a, b) => beside || all.length > 2 ? a.bounds.x - b.bounds.x : a.bounds.y - b.bounds.y).map((d, i) => {
+    const px = process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : d.bounds, hw = (pc.monitors || []).find(m => Math.abs(m.x - px.x) < 3 && Math.abs(m.y - px.y) < 3);
+    return { id: String(d.id), name: names[i], model: d.label || '', internal: !!d.internal, bright: hw && hw.bright >= 0 ? hw.bright : null, known: !!hw };
+  });
+}
 // ---------- window ----------
 function place() {
   if (!win || win.isDestroyed()) return;
-  const { bounds: b } = screen.getPrimaryDisplay(), n = store.align === 'center' ? notch() : 0;
+  const d = islandDisplay(), b = d.bounds, n = store.align === 'center' && d.id === screen.getPrimaryDisplay().id ? notch() : 0;
+  shownOn = d.id;
   let [w, h] = SIZES[mode];
   if (n) { if (mode === 'idle') [w, h] = [340, n]; if (mode === 'pop') [w, h] = [340, n + 34]; if (mode === 'open') h += n; }
   if (n !== shownNotch) { shownNotch = n; push(); }
@@ -87,6 +105,7 @@ const keepMessage = app => {
 };
 let outside = 0;
 setInterval(() => {
+  if (store.screen === 'mouse' && mode === 'idle' && win && !win.isDestroyed() && withMouse().id !== shownOn) place();
   if (mode !== 'open' || !win || win.isFocused()) { outside = 0; return; }
   const p = screen.getCursorScreenPoint(), b = win.getBounds();
   const inside = p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
@@ -98,9 +117,9 @@ setInterval(() => {
 const state = () => ({
   clips: clips.map(({ png, ...c }) => c), notes: store.notes, pauseClip: store.pauseClip,
   mac: MAC, notch: shownNotch, shelf: store.shelf, phone: phoneInfo, outText, hotkey: 'Ctrl+Shift+Space',
-  pc, art, timer, watch, todos: store.todos, reminders: store.reminders, zones: store.zones, apps: store.apps,
+  pc: { ...pc, monitors: undefined }, monitors: monitors(), art, timer, watch, todos: store.todos, reminders: store.reminders, zones: store.zones, apps: store.apps,
   events, calOn: !!store.cal, calError, weather, weatherError, city: store.city?.name || '', download, awake: awake !== null, update: updateState,
-  settings: { align: store.align, hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, appNotices: store.appNotices, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
+  settings: { align: store.align, screen: store.screen || String(screen.getPrimaryDisplay().id), hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, appNotices: store.appNotices, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
 });
 const push = () => send('state', state());
 
@@ -217,6 +236,14 @@ function startWindows() {
       if (m.toast) { if (store.appNotices) send('pop', { msg: keepMessage(m.toast.open), who: 'pc', text: [m.toast.app, m.toast.title, m.toast.body].filter(Boolean).map(t => String(t).replace(/\s+/g, ' ').slice(0, 80)).join(': '), long: true }); return; }
       if ('toastError' in m) { store.appNotices = false; pc.note = m.toastError; save(); send('pop', { who: 'pc', text: m.toastError, long: true }); return push(); }
       if ('bright' in m) { pc.bright = m.bright; return push(); }
+      if (m.monitors) { pc.monitors = m.monitors; return push(); }
+      if (m.status) {
+        const s = m.status, now = Date.now(), was = pcMore;
+        // no speed for the first answer, or after a change of network
+        const speed = was.at && now - was.at < 20000 && s.rx >= was.rx && s.tx >= was.tx ? { down: (s.rx - was.rx) * 1000 / (now - was.at), up: (s.tx - was.tx) * 1000 / (now - was.at) } : null;
+        pcMore = { at: now, rx: s.rx, tx: s.tx, speed, apps: [].concat(s.apps || []).filter(a => a && a.id).slice(0, 3).map(a => ({ id: String(a.id), name: String(a.name || a.id).slice(0, 60), mem: +a.mem || 0 })) };
+        return;
+      }
       if ('art' in m) {
         // the cover format is not stated, so let Electron decode it
         const img = m.art ? nativeImage.createFromBuffer(Buffer.from(m.art, 'base64')) : null;
@@ -228,9 +255,11 @@ function startWindows() {
       if (m.vol != null) { pc.vol = m.vol; pc.mute = m.mute; }
       if (JSON.stringify([pc.media?.key, pc.media?.playing, pc.mediaOk, pc.error]) !== was) push(); else send('live', pc);
       if (pc.media?.playing && old && old.key !== pc.media.key) send('pop', { who: 'music', text: [pc.media.title, pc.media.artist].filter(Boolean).join(', ') });
-      const hide = !!m.full && store.hideFull && mode === 'idle';
+      // a full-screen video on one monitor does not hide the island on the other
+      const full = !!m.full && (!m.fullAt || process.platform !== 'win32' || screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: m.fullAt[0] + 5, y: m.fullAt[1] + 5 })).id === shownOn);
+      const hide = full && store.hideFull && mode === 'idle';
       if (hide && !fullHidden) { fullHidden = true; win.hide(); }
-      if (!m.full && fullHidden) { fullHidden = false; if (!hidden) win.showInactive(); }
+      if (!full && fullHidden) { fullHidden = false; if (!hidden) win.showInactive(); }
     }
   });
 }
@@ -318,14 +347,15 @@ function watchDownloads() {
 }
 
 // ---------- PC status and apps ----------
-let cpuWas = null;
+let cpuWas = null, pcMore = {}, pcAsked = 0;
 function stats() {
   const t = os.cpus().reduce((a, c) => { for (const [k, v] of Object.entries(c.times)) { a.all += v; if (k === 'idle') a.idle += v; } return a; }, { all: 0, idle: 0 });
   const cpu = cpuWas && t.all > cpuWas.all ? 1 - (t.idle - cpuWas.idle) / (t.all - cpuWas.all) : null; cpuWas = t;
   let disk = null; try { const d = fs.statfsSync(process.platform === 'win32' ? (process.env.SystemDrive || 'C:') + '\\' : '/'); disk = { free: d.bavail * d.bsize, total: d.blocks * d.bsize }; } catch { }
   let free = os.freemem();
   if (MAC) { const m = process.getSystemMemoryInfo(); free = (m.free + (m.fileBacked || 0) + (m.purgeable || 0)) * 1024; }   // macOS counts cached files as used
-  return { cpu, mem: { free, total: os.totalmem() }, disk, up: os.uptime() };
+  if (!MAC && Date.now() - pcAsked > 2900) { pcAsked = Date.now(); helper?.send({ c: 'status' }); }
+  return { speed: pcMore.speed || null, apps: pcMore.apps || [], cpu, mem: { free, total: os.totalmem() }, disk, up: os.uptime() };
 }
 function webUrl(u) {
   u = String(u).trim(); if (!/^[a-z][a-z0-9+.-]*:/i.test(u) || /^[\w.-]+:\d/.test(u)) u = 'https://' + u;
@@ -357,6 +387,15 @@ const actions = {
   seek: v => helper?.send({ c: 'seek', v: Math.max(0, +v || 0) }),
   vol: v => { pc.vol = Math.round(+v); helper?.send({ c: 'vol', v: pc.vol }); },
   mute: () => { pc.mute = !pc.mute; helper?.send({ c: 'mute', v: pc.mute }); push(); },
+  monitor: ({ id, value }) => {
+    const d = screen.getAllDisplays().find(d => String(d.id) === id); value = Math.round(+value); if (!d || MAC || !(value >= 0 && value <= 100)) return;
+    const px = process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : d.bounds, hw = (pc.monitors || []).find(m => Math.abs(m.x - px.x) < 3 && Math.abs(m.y - px.y) < 3);
+    if (!hw || hw.bright < 0) return;
+    hw.bright = value;
+    // a monitor needs about 0.1 s for each change, so send only the newest value
+    if (!hw.wait) hw.wait = setTimeout(() => { hw.wait = null; helper?.send({ c: 'monitor', x: hw.x, y: hw.y, v: hw.bright }); }, 150);
+  },
+  closeApp: id => { if ((pcMore.apps || []).some(a => a.id === id)) { helper?.send({ c: 'closeApp', v: id }); pcAsked = 0; } },
   bright: v => { pc.bright = Math.round(+v); helper?.send({ c: 'bright', v: pc.bright }); },
   // timer, stopwatch, reminders, clocks
   startTimer: ({ minutes, breaks }) => { minutes = Math.min(1440, Math.max(1, Math.round(+minutes) || 25)); timer = { minutes, breaks: !!breaks, phase: 'focus', total: minutes * 6e4, endsAt: Date.now() + minutes * 6e4, running: true }; push(); },
@@ -399,6 +438,7 @@ const actions = {
   setting: ({ key, value }) => {
     if (key === 'login') app.setLoginItemSettings({ openAtLogin: !!value });
     else if (key === 'align' && ['left', 'center', 'right'].includes(value)) { store.align = value; place(); }
+    else if (key === 'screen' && (value === 'mouse' || screen.getAllDisplays().some(d => String(d.id) === value))) { store.screen = value; if (fullHidden) { fullHidden = false; if (!hidden) win.showInactive(); } place(); }
     else if (['hideFull', 'copyNotice', 'downloadNotice', 'appNotices'].includes(key)) { store[key] = !!value; if (key === 'hideFull') spaces(); if (key === 'downloadNotice') watchDownloads(); if (key === 'appNotices') helper?.send({ c: 'toasts', v: !!value }); }
     save(); push(); buildTray();
   },
@@ -463,7 +503,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((_, __, cb) => cb(false));
   createWindow(); buildTray();
   globalShortcut.register(HOTKEY, toggle);
-  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, place);
+  for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { place(); push(); clearTimeout(monitorTimer); monitorTimer = setTimeout(() => helper?.send({ c: 'monitors' }), 3000); });
   startWindows(); watchDownloads();
   if (store.appNotices && !MAC) helper?.send({ c: 'toasts', v: true });
   startBridge({ canShow: () => mode !== 'open' && !hidden && !fullHidden, onLevel: l => send('level', l), onOpen: toggle });

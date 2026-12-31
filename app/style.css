@@ -93,3 +93,9 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;m
 [data-act=brightness] #level i{background:#ffc24b}[data-act=media] #level i{background:#ff8b7e}
 /* a message that a click can open */
 #island.message[data-mode=pop]{cursor:pointer}#island.message[data-mode=pop]:hover #poptext{text-decoration:underline;text-underline-offset:3px}
+/* PC page */
+.status{display:grid;grid-template-columns:1.25fr 1fr;gap:26px}.status .meters:only-child{grid-column:1/-1}.status .meters{align-content:start;gap:7px}.status .meter{grid-template-columns:72px 1fr 88px;gap:10px}.status .meter.fact{grid-template-columns:72px 1fr}
+.heavy{display:flex;flex-direction:column;gap:3px;min-width:0}.heavy .app{display:flex;align-items:center;gap:6px;min-width:0}.heavy .link{width:62px;text-align:right}.heavy .num{font-size:13px}
+.fixed.name.wide{width:104px}
+.sliders .fixed{width:104px}
+.pages{margin-top:auto}.pages .chips button{padding:6px 12px}.checks{gap:8px 11px}

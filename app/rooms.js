@@ -32,7 +32,7 @@ const LIVE = {
   timer: n => { if (S.timer) n.textContent = mmss(timerLeft()); },
   watch: n => { n.textContent = mmss(watchNow() - 999); },
   zone: n => { n.textContent = new Date().toLocaleTimeString([], { timeZone: n.dataset.zone, hour: 'numeric', minute: '2-digit' }); },
-  stats: n => { if (Date.now() - (n.at || 0) < 2000) return; n.at = Date.now(); run('stats').then(s => { lastStats = s; if (n.isConnected) n.replaceChildren(...meters()); }); }
+  stats: n => { if (Date.now() - (n.at || 0) < 2000) return; n.at = Date.now(); run('stats').then(s => { lastStats = s; if (n.isConnected && !n.matches(':active')) n.replaceChildren(...status()); }); }
 };
 const live = (name, node, extra = {}) => { node.dataset.live = name; Object.assign(node.dataset, extra); return node; };
 const volumeRow = () => S.pc.vol == null ? null : el('div', { className: 'row' }, btn(S.pc.mute ? 'Unmute' : 'Mute', () => run('mute'), 'link fixed'), live('vol', slider('Volume', S.pc.vol, 100, v => run('vol', v), true)));
@@ -46,6 +46,31 @@ function meters() {
     s.disk ? one('Disk', 1 - s.disk.free / s.disk.total, gb(s.disk.free) + ' free') : null,
     battery && !(battery.charging && battery.level === 1 && battery.chargingTime === 0) ? one('Battery', battery.level, Math.round(battery.level * 100) + '%' + (battery.charging ? ', charging' : '')) : null
   ].filter(Boolean);
+}
+
+// The status page: meters on the left, the largest apps on the right
+const speed = b => b < 1000 ? '0 KB/s' : b < 1e6 ? Math.round(b / 1e3) + ' KB/s' : (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + ' MB/s';
+const onFor = s => { const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`; };
+let closing = '', closingAt = 0;
+function status() {
+  const s = lastStats; if (!s) return [];
+  const fact = (name, text) => el('div', { className: 'meter fact' }, el('span', { textContent: name }), el('span', { className: 'num', textContent: text }));
+  const left = el('div', { className: 'meters' }, ...meters(), ...(S.mac ? [] : [fact('Internet', s.speed ? `${speed(s.speed.down)} down, ${speed(s.speed.up)} up` : 'Measuring')]), fact('PC is on', onFor(s.up)));
+  if (S.mac) return [left];
+  return [left, el('div', { className: 'heavy' }, el('b', { textContent: 'Largest open apps' }), ...(s.apps.length ? s.apps.map(a => {
+    const sure = closing === a.id && Date.now() - closingAt < 4000;
+    return el('div', { className: 'app' }, el('span', { className: 'grow last', textContent: a.name, title: a.name }), el('span', { className: 'num', textContent: a.mem < 1e9 ? Math.round(a.mem / 1e6) + ' MB' : (a.mem / 1e9).toFixed(1) + ' GB' }),
+      btn(sure ? 'Sure?' : 'Close', e => { if (closing === a.id && Date.now() - closingAt < 4000) { closing = ''; run('closeApp', a.id); e.target.textContent = 'Closing'; } else { closing = a.id; closingAt = Date.now(); e.target.textContent = 'Sure?'; } }, 'link'));
+  }) : [el('span', { textContent: 'Measuring' })]))];
+}
+function brightRows() {
+  const p = S.pc, rows = [], row = (name, title, inner) => el('div', { className: 'row', title }, el('span', { className: 'fixed name wide', textContent: name }), inner);
+  if (p.bright != null) rows.push(row('Brightness', '', slider('Brightness', p.bright, 100, v => run('bright', v))));
+  for (const m of S.monitors) {
+    if (m.bright != null) rows.push(row(m.name, m.model, slider(m.name + ' brightness', m.bright, 100, v => { m.bright = v; run('monitor', { id: m.id, value: v }); }, true)));
+    else if (m.known && p.bright == null) rows.push(row(m.name, m.model, el('span', { className: 'hint', textContent: 'No brightness control. Turn on DDC/CI in the menu of this monitor.' })));
+  }
+  return rows;
 }
 
 const moreRooms = {
@@ -140,10 +165,11 @@ const moreRooms = {
       const set = key => e => run('setting', { key, value: e.target.checked });
       return [head, el('div', { className: 'checks' }, ...[box('Keep the screen on', S.awake, () => run('awake')), box(S.mac ? 'Open at login' : 'Start with Windows', s.login, set('login'), !s.canLogin), box('Hide in full screen', s.hideFull, set('hideFull')), box('Show a notice when I copy', s.copyNotice, set('copyNotice')), box('Show finished downloads', s.downloadNotice, set('downloadNotice')), S.mac ? null : box('Show messages from other apps', s.appNotices, set('appNotices'))].filter(Boolean)),
         el('div', { className: 'row' }, el('span', { textContent: 'Position' }), el('div', { className: 'pick' }, ...['left', 'center', 'right'].map(v => { const b = btn(v[0].toUpperCase() + v.slice(1), () => run('setting', { key: 'align', value: v }), ''); b.setAttribute('aria-pressed', s.align === v); return b; })), el('span', { className: 'grow' }), u.next && !u.busy ? btn(`Update to ${u.next}`, () => run('installUpdate'), 'btn') : btn(u.busy || u.error || `Version ${u.version}. Check for updates`, () => run('checkUpdate'), 'link')),
-        el('div', { style: 'margin-top:auto' }, el('p', { style: 'margin:0 0 8px', textContent: S.mac ? 'Open in System Settings' : 'Open in Windows Settings' }), el('div', { className: 'chips' }, ...[['Wi-Fi', 'network-wifi'], ['Bluetooth', 'bluetooth'], ['Display', 'display'], [S.mac ? 'Night Shift' : 'Night light', 'nightlight'], ['Sound', 'sound'], ['Updates', 'windowsupdate']].map(([n, v]) => btn(n, () => run('winPage', v), ''))))];
+        S.monitors.length > 1 ? el('div', { className: 'row' }, el('span', { textContent: 'Show on' }), el('div', { className: 'pick' }, ...[...S.monitors.map(m => [m.name, m.id]), ['Follow the mouse', 'mouse']].map(([n, v]) => { const b = btn(n, () => run('setting', { key: 'screen', value: v }), ''); b.setAttribute('aria-pressed', s.screen === v); return b; }))) : null,
+        el('div', { className: 'pages' }, el('p', { style: 'margin:0 0 6px', textContent: S.mac ? 'Open in System Settings' : 'Open in Windows Settings' }), el('div', { className: 'chips' }, ...[['Wi-Fi', 'network-wifi'], ['Bluetooth', 'bluetooth'], ['Display', 'display'], [S.mac ? 'Night Shift' : 'Night light', 'nightlight'], ['Sound', 'sound'], ['Updates', 'windowsupdate']].map(([n, v]) => btn(n, () => run('winPage', v), ''))))].filter(Boolean);
     }
-    return [head, live('stats', el('div', { className: 'meters' }, ...meters())), el('div', { style: 'margin-top:auto', className: 'sliders' }, volumeRow(),
-      p.bright != null ? el('div', { className: 'row' }, el('span', { className: 'fixed name', textContent: 'Brightness' }), slider('Brightness', p.bright, 100, v => run('bright', v))) : null,
+    return [head, live('stats', el('div', { className: 'status' }, ...status())), el('div', { style: 'margin-top:auto', className: 'sliders' }, volumeRow(),
+      ...brightRows(),
       p.error ? el('p', { className: 'hint', textContent: p.error }) : null)];
   }
 };

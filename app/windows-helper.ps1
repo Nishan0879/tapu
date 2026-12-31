@@ -39,6 +39,50 @@ namespace Tapu {
     public static bool Muted() { bool m; Marshal.ThrowExceptionForHR(Ep().GetMute(out m)); return m; }
     public static void SetVolume(int v) { Guid g = Guid.Empty; Ep().SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, v)) / 100f, ref g); }
     public static void SetMuted(bool m) { Guid g = Guid.Empty; Ep().SetMute(m, ref g); }
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr w, uint f);
+    // The monitor of the window in front: left and top, in pixels
+    public static int[] FrontMonitor() { RealPixels(); Info i = new Info(); i.size = Marshal.SizeOf(typeof(Info)); return GetMonitorInfo(MonitorFromWindow(GetForegroundWindow(), 2), ref i) ? new int[] { i.mon.l, i.mon.t } : null; }
+
+    // Brightness of separate monitors, through DDC/CI
+    [StructLayout(LayoutKind.Sequential)] struct Rect { public int l, t, r, b; }
+    [StructLayout(LayoutKind.Sequential)] struct Info { public int size; public Rect mon, work; public uint flags; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Physical { public IntPtr h; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string name; }
+    delegate bool EnumProc(IntPtr m, IntPtr dc, IntPtr r, IntPtr p);
+    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, EnumProc f, IntPtr p);
+    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref Info i);
+    [DllImport("dxva2.dll")] static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr m, out uint n);
+    [DllImport("dxva2.dll", CharSet = CharSet.Unicode)] static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr m, uint n, [Out] Physical[] p);
+    [DllImport("dxva2.dll")] static extern bool DestroyPhysicalMonitor(IntPtr h);
+    [DllImport("dxva2.dll")] static extern bool GetMonitorBrightness(IntPtr h, out uint lo, out uint cur, out uint hi);
+    [DllImport("dxva2.dll")] static extern bool SetMonitorBrightness(IntPtr h, uint v);
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+    // real pixels, also when the monitors have different scales
+    static void RealPixels() { try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { } }
+    // One row for each monitor: left, top, brightness (0 to 100, or -1 if the monitor does not permit it).
+    // With set >= 0, change only the monitor at x, y.
+    public static int[][] Monitors(int x, int y, int set) {
+      RealPixels();
+      System.Collections.Generic.List<int[]> rows = new System.Collections.Generic.List<int[]>();
+      EnumProc each = delegate(IntPtr m, IntPtr dc, IntPtr r, IntPtr p) {
+        Info i = new Info(); i.size = Marshal.SizeOf(typeof(Info));
+        if (!GetMonitorInfo(m, ref i) || (set >= 0 && (i.mon.l != x || i.mon.t != y))) return true;
+        int value = -1; uint n;
+        if (GetNumberOfPhysicalMonitorsFromHMONITOR(m, out n) && n > 0 && n < 9) {
+          Physical[] ph = new Physical[n];
+          if (GetPhysicalMonitorsFromHMONITOR(m, n, ph)) {
+            uint lo = 0, cur = 0, hi = 0; bool ok = false;
+            for (int k = 0; k < 3 && !ok; k++) { ok = GetMonitorBrightness(ph[0].h, out lo, out cur, out hi) && hi > lo; if (!ok) System.Threading.Thread.Sleep(60); }
+            if (ok && set >= 0) { cur = lo + (uint)((hi - lo) * Math.Min(100, set) / 100); ok = SetMonitorBrightness(ph[0].h, cur); }
+            if (ok) value = (int)Math.Round((cur - lo) * 100.0 / (hi - lo));
+            foreach (Physical q in ph) DestroyPhysicalMonitor(q.h);
+          }
+        }
+        rows.Add(new int[] { i.mon.l, i.mon.t, value }); return true;
+      };
+      EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, each, IntPtr.Zero); GC.KeepAlive(each);
+      return rows.ToArray();
+    }
     public static bool FullScreen() { int s; return SHQueryUserNotificationState(out s) == 0 && s >= 2 && s <= 4; }
   }
 }
@@ -106,7 +150,7 @@ function Snapshot {
   $o = @{ media = $m; mediaOk = [bool]$script:mgr }
   if ($script:audioOk) {
     try { $o.vol = [Tapu.Win]::Volume(); $o.mute = [Tapu.Win]::Muted() } catch { }
-    try { $o.full = [Tapu.Win]::FullScreen() } catch { }
+    try { $o.full = [Tapu.Win]::FullScreen(); if ($o.full) { $o.fullAt = [Tapu.Win]::FrontMonitor() } } catch { }
   }
   Send $o
 }
@@ -141,6 +185,28 @@ function CheckToasts {
   }
   $script:seen = $now
 }
+function Monitors { try { Send @{ monitors = @([Tapu.Win]::Monitors(0, 0, -1) | ForEach-Object { @{ x = $_[0]; y = $_[1]; bright = $_[2] } }) } } catch { Send @{ log = 'monitors: ' + $_.Exception.Message } } }
+# Apps with a window, by memory. Browser pages and other parts of an app are counted together.
+$appNames = @{}; $notApps = 'explorer', 'TextInputHost', 'ApplicationFrameHost', 'SystemSettings', 'ShellExperienceHost', 'StartMenuExperienceHost', 'SearchHost', 'LockApp', 'Tapu'
+function Status {
+  $rx = 0; $tx = 0
+  try {
+    foreach ($n in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+      if ([string]$n.OperationalStatus -ne 'Up' -or -not $n.GetIPProperties().GatewayAddresses.Count) { continue }
+      $s = $n.GetIPStatistics(); if ($s.BytesReceived + $s.BytesSent -gt $rx + $tx) { $rx = $s.BytesReceived; $tx = $s.BytesSent }
+    }
+  } catch { }
+  $sum = @{}; $open = @{}
+  foreach ($p in [System.Diagnostics.Process]::GetProcesses()) {
+    try { $sum[$p.ProcessName] = [long]$sum[$p.ProcessName] + $p.PrivateMemorySize64
+      if ($p.MainWindowHandle -ne [IntPtr]::Zero -and $script:notApps -notcontains $p.ProcessName) {
+        $open[$p.ProcessName] = $true
+        if (-not $script:appNames.ContainsKey($p.ProcessName)) { $d = ''; try { $d = [string]$p.MainModule.FileVersionInfo.FileDescription } catch { }; if (-not $d) { $d = $p.ProcessName }; $script:appNames[$p.ProcessName] = $d }
+      } } catch { } finally { $p.Dispose() }
+  }
+  $top = @($open.Keys | Sort-Object { $sum[$_] } -Descending | Select-Object -First 3 | ForEach-Object { @{ id = $_; name = $script:appNames[$_]; mem = $sum[$_] } })
+  Send @{ status = @{ rx = $rx; tx = $tx; apps = $top } }
+}
 function Run($c) {
   switch ($c.c) {
     'toggle' { if ($script:session) { $null = $script:session.TryTogglePlayPauseAsync() } }
@@ -149,6 +215,11 @@ function Run($c) {
     'seek' { if ($script:session) { $null = $script:session.TryChangePlaybackPositionAsync([long]([double]$c.v * 10000000)) } }
     'vol' { [Tapu.Win]::SetVolume([int]$c.v) }
     'toasts' { if ($c.v) { StartToasts } else { $script:listener = $null } }
+    'monitors' { Monitors }
+    'monitor' { $null = [Tapu.Win]::Monitors([int]$c.x, [int]$c.y, [int]$c.v) }
+    'status' { Status }
+    # the same as a click on the X of the window, so the app can ask to save
+    'closeApp' { foreach ($p in [System.Diagnostics.Process]::GetProcesses()) { if ($p.ProcessName -eq $c.v -and $p.MainWindowHandle -ne [IntPtr]::Zero) { $null = $p.CloseMainWindow() } } }
     'mute' { [Tapu.Win]::SetMuted([bool]$c.v) }
     'bright' {
       $w = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods | Select-Object -First 1
@@ -157,6 +228,7 @@ function Run($c) {
   }
 }
 Send @{ bright = (Bright) }
+Monitors
 $next = [DateTime]::MinValue
 $read = $in.ReadLineAsync()
 while ($true) {
