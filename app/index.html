@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tapu</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:">
+<link rel="stylesheet" href="style.css"></head><body>
+<div id="island" data-mode="idle">
+  <div id="pill"><time id="clock"></time><span id="peek" aria-hidden="true"></span><span id="poptext" role="status"></span></div>
+  <div id="panel" inert>
+    <nav id="tabs" role="tablist" aria-label="Helpers"></nav>
+    <main id="room" role="tabpanel"></main><div id="alert" role="alert" hidden></div>
+  </div>
+</div>
+<script src="helpers.js"></script><script src="rooms.js"></script><script src="ui.js"></script></body></html>

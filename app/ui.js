@@ -1,0 +1,194 @@
+const $ = s => document.querySelector(s), island = $('#island'), room = $('#room');
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
+const btn = (text, onclick, cls = 'link', props = {}) => el('button', { type: 'button', textContent: text, onclick, className: cls, ...props });
+const run = (name, arg) => tapu.do(name, arg);
+const order = ['clip', 'notes', 'ask', 'send', 'shelf', 'music', 'today', 'timer', 'pc'];
+let S = null, tab = 'clip', mode = 'idle', filter = '', noteId = null, question = '', cooldown = 0, shrink, popTimer, message = '', popFrom = null, popAlert = false;
+
+// ---------- opening and closing ----------
+function setMode(m) {
+  if (m === mode) return;
+  clearTimeout(shrink);
+  const growing = m === 'open' || (m === 'pop' && mode === 'idle');
+  mode = m;
+  const paint = () => { island.dataset.mode = m; $('#panel').inert = m !== 'open'; };
+  if (growing) run('mode', m).then(() => requestAnimationFrame(paint));
+  else { paint(); cooldown = Date.now() + 450; shrink = setTimeout(() => run('mode', m), 340); }
+}
+const open = () => { clearTimeout(popTimer); if (mode !== 'open') { if (popFrom) { tab = popFrom; popFrom = null; } showPeek(); setMode('open'); render(); } };
+const close = () => { if (mode === 'open') { message = ''; setMode('idle'); document.activeElement?.blur(); } };
+
+let hover;
+island.addEventListener('mouseenter', () => { if (mode !== 'open' && Date.now() > cooldown) hover = setTimeout(open, 130); });
+island.addEventListener('mouseleave', () => clearTimeout(hover));
+island.addEventListener('mousedown', e => {
+  if (e.button === 1 && mode !== 'open') { e.preventDefault(); return run('media', 'toggle'); }
+  clearTimeout(hover); open(); run('focus'); });
+tapu.on('blur', close); tapu.on('leave', close);
+tapu.on('toggle', () => mode === 'open' ? close() : open());
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') close();
+  if (e.ctrlKey && !e.altKey && order[e.key - 1]) { e.preventDefault(); go(order[e.key - 1]); }
+});
+
+// ---------- resting pill ----------
+const mmss = ms => { const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(t % 60).padStart(2, '0'); };
+const timerLeft = () => S.timer.running ? S.timer.endsAt - Date.now() : S.timer.left;
+const watchNow = () => S.watch ? S.watch.base + (S.watch.from ? Date.now() - S.watch.from : 0) : 0;
+let peekKey = '';
+function showPeek(k) {
+  k = k || (S?.timer?.running || S?.watch?.from ? 'timer' : S?.pc.media?.playing ? 'music' : tab);
+  if (k !== peekKey) { peekKey = k; $('#peek').innerHTML = figure(k); }
+}
+function tick() {
+  $('#clock').textContent = S?.timer?.running ? mmss(timerLeft()) : S?.watch?.from ? mmss(watchNow() - 999) : new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (mode === 'idle') showPeek();
+  if (mode === 'open') room.querySelectorAll('[data-live]').forEach(n => LIVE[n.dataset.live]?.(n));
+}
+setInterval(tick, 250);
+let sound;
+function chime() {
+  try {
+    sound ||= new AudioContext(); sound.resume();
+    [523, 659, 784, 659, 784].forEach((f, i) => {
+      const o = sound.createOscillator(), g = sound.createGain(), t = sound.currentTime + .05 + i * .19;
+      o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .5);
+      o.connect(g).connect(sound.destination); o.start(t); o.stop(t + .55);
+    });
+  } catch { }
+}
+let alertTimer;
+const popHere = (who, text) => onPop({ who, text });
+const onPop = p => {
+  if (p.alert) chime();
+  if (mode === 'open') {
+    if (p.alert) { const a = $('#alert'); a.textContent = p.text; a.hidden = false; clearTimeout(alertTimer); alertTimer = setTimeout(() => a.hidden = true, 9000); }
+    return;
+  }
+  if (popAlert && mode === 'pop' && !p.alert) return;   // a reminder is more important than a copy notice
+  popAlert = !!p.alert; popFrom = p.who;
+  $('#poptext').textContent = p.text; $('#island').classList.toggle('alert', popAlert); showPeek(p.who); setMode('pop');
+  clearTimeout(popTimer); popTimer = setTimeout(() => { popFrom = null; popAlert = false; island.classList.remove('alert'); if (mode === 'pop') { setMode('idle'); setTimeout(showPeek, 300); } }, p.alert ? 9000 : 2200);
+};
+tapu.on('pop', onPop);
+$('#alert').onclick = () => $('#alert').hidden = true;
+
+// ---------- tabs ----------
+for (const k of order) {
+  const b = el('button', { type: 'button', onclick: () => go(k), title: HELPERS[k].name });
+  b.innerHTML = figure(k); b.append(el('span', { textContent: HELPERS[k].name }));
+  b.setAttribute('role', 'tab'); b.setAttribute('aria-label', HELPERS[k].name); b.dataset.k = k; $('#tabs').append(b);
+}
+$('#tabs').addEventListener('keydown', e => {
+  const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
+  go(order[(order.indexOf(tab) + d + order.length) % order.length]); $('#tabs [aria-selected=true]').focus();
+});
+function go(k) { tab = k; sliding = false; message = ''; showPeek(); render(); }
+
+// Eyes follow the pointer.
+addEventListener('mousemove', e => {
+  if (mode !== 'open') return;
+  for (const eye of document.querySelectorAll('#tabs .eye')) {
+    const r = eye.getBoundingClientRect(), dx = e.clientX - r.x - r.width / 2, dy = e.clientY - r.y - r.height / 2, d = Math.hypot(dx, dy) || 1, m = Math.min(2.2, d / 20);
+    eye.lastChild.setAttribute('transform', `translate(${dx / d * m} ${dy / d * m})`);
+  }
+});
+
+// ---------- rooms ----------
+const empty = (title, text) => el('div', { className: 'empty' }, el('b', { textContent: title }), el('p', { className: 'hint', textContent: text }));
+let sliding = false;
+const rooms = {
+  ...moreRooms,
+  clip() {
+    const list = el('div', { className: 'list' });
+    const fill = () => {
+      const q = filter.toLowerCase(), hits = S.clips.filter(c => !q || (c.text || 'image').toLowerCase().includes(q)).sort((a, b) => !!b.pinned - !!a.pinned);
+      list.replaceChildren(...hits.map(c => {
+        const main = el('button', { type: 'button', className: 'main', title: 'Copy again', onclick: async () => { await run('copy', c.id); close(); } });
+        if (c.kind === 'image') main.append(el('img', { src: c.thumb, alt: '' }), 'Image, ' + c.size); else { const col = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.text.trim()); if (col) main.append(el('i', { className: 'swatch', style: 'background:' + col[0] })); main.append(c.text.trim().replace(/\s+/g, ' ').slice(0, 200)); }
+        return el('div', { className: 'clip' }, main,
+          c.kind === 'text' && /^https?:\/\/\S+$/i.test(c.text.trim()) ? btn('Open', () => run('openLink', c.id)) : null,
+          c.kind === 'text' ? btn(c.pinned ? 'Unpin' : 'Pin', () => run('pin', c.id), 'link' + (c.pinned ? ' on' : '')) : null,
+          btn('Delete', () => run('dropClip', c.id)));
+      }));
+      if (!hits.length) list.append(el('p', { className: 'hint', textContent: 'Nothing here matches.' }));
+    };
+    const search = el('input', { placeholder: 'Search what you copied', value: filter, oninput: e => { filter = e.target.value; fill(); } });
+    search.dataset.keep = 'search'; search.setAttribute('aria-label', 'Search what you copied');
+    const pause = btn(S.pauseClip ? 'Resume' : 'Pause', () => run('pauseClip'));
+    if (!S.clips.length) return [empty(S.pauseClip ? 'History is paused' : 'Copy something', S.pauseClip ? 'New copies are not kept until you resume.' : 'Your last 30 copies wait here. Click one to copy it again.'), el('div', { className: 'row' }, pause)];
+    fill();
+    return [el('div', { className: 'row' }, search, pause, btn('Clear', () => run('clearClips'), 'link', { title: 'Delete all copies that are not pinned' })), list];
+  },
+  notes() {
+    const add = btn('New note', async () => { noteId = await run('newNote'); render(); room.querySelector('textarea')?.focus(); }, 'btn');
+    if (!S.notes.length) return [empty('Write it before you lose it', 'Notes save by themselves on this PC.'), el('div', { className: 'row' }, add)];
+    const cur = S.notes.find(n => n.id === noteId) || S.notes[0]; noteId = cur.id;
+    const title = t => t.trim().split('\n')[0].slice(0, 60) || 'Empty note';
+    const list = el('div', { className: 'list' }, ...S.notes.map(n => {
+      const b = btn(title(n.text), () => { noteId = n.id; render(); }, 'item'); b.setAttribute('aria-current', n === cur); return b;
+    }));
+    const area = el('textarea', { value: cur.text, placeholder: 'Type here', oninput: e => { cur.text = e.target.value; list.querySelector('[aria-current=true]').textContent = title(cur.text); run('setNote', { id: cur.id, text: cur.text }); } });
+    area.dataset.keep = 'note' + cur.id; area.setAttribute('aria-label', 'Note');
+    return [el('div', { className: 'notes' }, el('aside', {}, add, list),
+      el('section', {}, area, el('div', { className: 'row' }, el('span', { className: 'grow' }), btn('Copy note', async () => { await run('copyText', cur.text); }), btn('Delete note', () => run('dropNote', cur.id)))))];
+  },
+  ask() {
+    const last = S.clips.filter(c => c.kind === 'text').sort((a, b) => b.at - a.at)[0];
+    const go = async q => { if (!q.trim()) return; const copied = await run('ask', q); question = ''; message = copied ? 'The text is long, so it is on your clipboard. Paste it in Claude.' : ''; render(); };
+    const area = el('textarea', { value: question, placeholder: 'Ask Claude anything', rows: 4, oninput: e => { question = e.target.value; ask.disabled = !question.trim(); }, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(question); } } });
+    area.dataset.keep = 'ask'; area.setAttribute('aria-label', 'Question');
+    const ask = btn('Ask Claude', () => go(question), 'btn', { disabled: !question.trim() });
+    const chip = (label, lead) => btn(label, () => go(lead + '\n\n' + last.text), '', { disabled: !last });
+    return [area, el('div', { className: 'row' }, el('p', { className: 'hint grow', textContent: message || 'Opens a new Claude chat in your browser.' }), ask),
+      el('div', { style: 'margin-top:auto' }, el('p', { className: 'last', style: 'margin:0 0 8px', textContent: last ? 'With your last copy: ' + last.text.trim().replace(/\s+/g, ' ').slice(0, 120) : 'Copy some text, then use one of these.' }),
+        el('div', { className: 'chips' }, chip('Explain it', 'Explain this in simple words:'), chip('Make it shorter', 'Make this shorter. Keep the meaning:'), chip('Fix the grammar', 'Fix the grammar and spelling. Return only the corrected text:'), chip('Write a reply', 'Write a short, friendly reply to this message:')))];
+  },
+  send() {
+    const p = S.phone;
+    if (!p.on) return [empty('Phone to PC, no cable', p.error || 'Turn this on, then scan the code with your phone. Both must be on the same Wi-Fi. Text and files go directly between them.'), el('div', { className: 'row' }, btn('Turn on', () => run('phoneOn'), 'btn'))];
+    if (p.error) return [empty('No network', p.error), el('div', { className: 'row' }, btn('Turn off', () => run('phoneOff'), 'btn'))];
+    const area = el('textarea', { value: S.outText, placeholder: 'Text here shows on your phone', oninput: e => { S.outText = e.target.value; run('outText', e.target.value); } });
+    area.dataset.keep = 'out'; area.setAttribute('aria-label', 'Text for your phone');
+    return [el('div', { className: 'phone' }, el('img', { src: p.qr, alt: 'QR code for your phone' }), el('div', {},
+      el('p', { className: 'hint', textContent: 'Scan with your phone camera. Your phone can also download the files on your shelf.' }), el('span', { className: 'url', textContent: p.url }), area,
+      el('div', { className: 'row' }, btn('Turn off', () => run('phoneOff'), 'btn'), p.more ? btn('Page does not open?', () => run('phoneNext'), 'link', { title: 'Try a different network address. Now using ' + p.net }) : null)))];
+  },
+  shelf() {
+    const got = S.download ? el('div', { className: 'row' }, el('span', { className: 'grow last', textContent: 'Downloaded: ' + S.download.name }), btn('Put on shelf', () => run('shelfDownload'), 'btn')) : null;
+    if (!S.shelf.length) return [got, empty('Drop files here', 'Drag a file to the top of the screen. The island opens and holds it. Drag it out again into any app.')];
+    return [got, el('div', { className: 'list files' }, ...S.shelf.map(f => {
+      const b = el('button', { type: 'button', className: 'file', title: f.path, draggable: true, onclick: async () => { message = await run('openFile', f.id); render(); }, oncontextmenu: () => run('showFile', f.id) }, el('img', { src: f.icon || '', alt: '' }), el('span', { textContent: f.name }));
+      b.addEventListener('dragstart', e => { e.preventDefault(); tapu.drag(f.id); });
+      return el('div', { className: 'cell' }, b, btn('Remove', () => run('dropFile', f.id), 'link x', { title: 'Take it off the shelf. The file is not deleted.' }));
+    })), el('p', { className: 'hint', textContent: message || 'Click to open. Right-click to show the folder. Drag out to use.' })];
+  }
+};
+
+function render() {
+  if (!S || mode !== 'open') return;
+  for (const b of $('#tabs').children) { const on = b.dataset.k === tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
+  room.style.setProperty('--room', HELPERS[tab].color);
+  // keep the cursor and scroll position when the room is redrawn
+  const a = document.activeElement, keep = a?.dataset?.keep, sel = keep && [a.selectionStart, a.selectionEnd], typed = Object.fromEntries([...room.querySelectorAll('[data-draft]')].map(n => [n.dataset.keep, n.value])), top = room.querySelector('.list')?.scrollTop, same = room.dataset.tab === tab;
+  room.replaceChildren(...rooms[tab]().filter(Boolean)); room.dataset.tab = tab; tick();
+  if (same) for (const n of room.querySelectorAll('[data-draft]')) if (typed[n.dataset.keep]) n.value = typed[n.dataset.keep];
+  if (same && top) { const l = room.querySelector('.list'); if (l) l.scrollTop = top; }
+  if (keep) { const n = room.querySelector(`[data-keep="${CSS.escape(keep)}"]`); if (n) { n.focus(); try { n.setSelectionRange(...sel); } catch { } } }
+}
+tapu.on('state', s => { S = s; if (sliding) S.pc.vol ??= 0; render(); });
+tapu.on('live', p => { const { vol, mute } = p; const redraw = S && tab === 'music' && !sliding && mute !== S.pc.mute; if (S) S.pc = p; if (redraw) render(); });
+run('state').then(s => { S = s; tick(); render(); });
+// battery notices
+navigator.getBattery?.().then(b => {
+  battery = b; let low = false;
+  const look = () => { if (b.charging || b.level > .25) low = false; if (!b.charging && b.level <= .15 && !low) { low = true; popHere('pc', `Battery is at ${Math.round(b.level * 100)}%. Connect the charger.`); } };
+  b.addEventListener('levelchange', look); b.addEventListener('chargingchange', () => { look(); if (b.charging) popHere('pc', `Charging, ${Math.round(b.level * 100)}%`); }); look();
+});
+
+// ---------- dropping files ----------
+let depth = 0;
+addEventListener('dragenter', e => { if (![...e.dataTransfer.types].includes('Files')) return; depth++; if (tab !== 'shelf' && !(mode === 'open' && tab === 'pc' && sub.pc === 'Apps')) go('shelf'); open(); island.classList.add('drop'); });
+addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; island.classList.remove('drop'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); depth = 0; island.classList.remove('drop'); const p = [...e.dataTransfer.files].map(tapu.pathOf).filter(Boolean); if (p.length) run(tab === 'pc' ? 'addApps' : 'addFiles', p); });
