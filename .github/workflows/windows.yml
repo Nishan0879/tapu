@@ -21,7 +21,7 @@ jobs:
       - name: Build two versions, to test an update
         shell: bash
         run: |
-          npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=0.4.9
+          npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=0.9.9
           mkdir feed && cp dist/setup/Tapu-Setup.exe dist/setup/latest.yml feed/
           npm run setup:win
       - name: Build Tapu Edge

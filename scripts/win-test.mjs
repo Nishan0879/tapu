@@ -51,10 +51,10 @@ await check('no errors in the window', () => { if (errs.length) throw new Error(
 const feed = http.createServer((q, r) => { const f = path.join('feed', path.basename(new URL(q.url, 'http://x').pathname)); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'Content-Length': fs.statSync(f).size }); fs.createReadStream(f).pipe(r); }).listen(8123, '127.0.0.1');
 await check('the update button installs the new version', async () => {
   fs.writeFileSync(path.join(dir, 'resources', 'app-update.yml'), 'provider: generic\nurl: http://127.0.0.1:8123/\nupdaterCacheDirName: tapu-updater\n');
-  await app.evaluate(() => { const f = globalThis.fetch; globalThis.fetch = (u, o) => String(u).includes('api.github.com') ? Promise.resolve(new Response('{"tag_name":"v0.4.9"}')) : f(u, o); });
-  await w.evaluate(() => tapu.do('checkUpdate')); await until(() => w.evaluate(() => S.update.next === '0.4.9')); await w.evaluate(() => { open(); go('pc'); sub.pc = 'Settings'; render(); }); await S(900); await shot('update');
+  await app.evaluate(() => { const f = globalThis.fetch; globalThis.fetch = (u, o) => String(u).includes('api.github.com') ? Promise.resolve(new Response('{"tag_name":"v0.9.9"}')) : f(u, o); });
+  await w.evaluate(() => tapu.do('checkUpdate')); await until(() => w.evaluate(() => S.update.next === '0.9.9')); await w.evaluate(() => { open(); go('pc'); sub.pc = 'Settings'; render(); }); await S(900); await shot('update');
   w.evaluate(() => tapu.do('installUpdate')).catch(() => { });
-  return await until(() => { try { const v = ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`); return v.startsWith('0.4.9') && v; } catch { return ''; } }, 120000);
+  return await until(() => { try { const v = ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`); return v.startsWith('0.9.9') && v; } catch { return ''; } }, 120000);
 });
 await check('Tapu starts again after the update', () => until(() => Number(ps("@(Get-Process Tapu -ErrorAction SilentlyContinue).Count")) > 0, 30000).then(() => true));
 feed.close(); feed.closeAllConnections();
