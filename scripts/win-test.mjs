@@ -19,6 +19,7 @@ await check('a copy from another program shows in Tapu', async () => { ps("Set-C
 await check('a fast click opens the first helper', async () => { await w.mouse.move(75, 12); await w.mouse.down(); await S(60); await w.mouse.up(); await S(700); const t = await w.evaluate(() => [mode, tab].join()); await shot('open'); await w.keyboard.press('Escape'); await S(900); if (t !== 'open,clip') throw new Error(t); });
 await check('the Windows helper script answers', async () => JSON.stringify(await until(() => w.evaluate(() => S.pc && Object.keys(S.pc).length ? S.pc : null))).slice(0, 240));
 // Tapu Edge, the real program, through the real pipe
+execFileSync('reg', ['add', 'HKCU\\Software\\TapuEdge', '/v', 'SlidesInIsland', '/t', 'REG_DWORD', '/d', '1', '/f']);   // off by default
 const heard = () => w.evaluate(() => { const n = document.querySelector('#level'); return { act: document.querySelector('#island').dataset.act, text: n.querySelector('b').textContent, mode }; });
 for (const [edge, act] of [['top', 'tabs'], ['left', 'brightness'], ['bottom', 'media'], ['right', 'volume']]) await check(`Tapu Edge: a slide on the ${edge} edge shows in the island`, async () => {
   const p = spawn('edge\\TapuEdge.exe', ['--hidden', '--demo', edge], { stdio: 'ignore' });

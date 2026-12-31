@@ -21,7 +21,7 @@
 
 It can also show finished downloads, and messages from other apps if you turn that on.
 
-With [Tapu Edge](https://github.com/Nishan0879/kinara), your touchpad edges control volume, brightness, video position and tabs, and each slide shows in the island.
+With [Tapu Edge](https://github.com/Nishan0879/kinara), your touchpad edges control volume, brightness, video position and tabs, and the slides can show in the island.
 
 ## Download
 
