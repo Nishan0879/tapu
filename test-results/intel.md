@@ -18,11 +18,11 @@ x86_64
 - PASS: status: memory 11.6 of 15.0 GB free, disk 111 GB free
 - PASS: phone page answers 
 - PASS: helpers: clip notes send shelf music today timer shot find pc
-- raw: [["loginwindow","string","1"],["ViewBridgeAuxiliary","string","2"],["universalaccessd","string","2"],["CoreServicesUIAgent","string","1"],["SystemUIServer","string","1"],["WindowManager","string","1"],["Control Center","string","1"],["Dock","string","1"],["CoreLocationAgent","string","1"],["Finder","string","0"],["Wallpaper","string","1"],["talagentd","string","1"],["ViewBridgeAuxiliary","string","2"],["QuickLookUIService (Finder)","string","2"],["TextInputMenuAgent","string","1"],["AirPlay Screen Mirroring","string","1"],["Dock Extra","string","1"],["TextInputSwitcher","string","1"],["UIKitSystem","string","2"],["chronod","string","2"],["Single Sign-On","string","1"],["CursorUIViewService","string","2"],["Spotlight","string","1"],["CalendarWidgetExtension","string","2"],["SoftwareUpdateNotificationManager","string","1"],["IOUIAgent","string","1"],["AppSSODaemon","string","2"],["Wi-Fi","
-- PASS: internet speed and open apps: [{"down":78.79656160458453,"up":117.68317642243143},[{"id":"com.apple.TextEdit","name":"TextEdit","mem":49291264}]]
+- raw: [["loginwindow","string","1"],["ViewBridgeAuxiliary","string","2"],["universalaccessd","string","2"],["CoreServicesUIAgent","string","1"],["SystemUIServer","string","1"],["WindowManager","string","1"],["Control Center","string","1"],["Dock","string","1"],["ViewBridgeAuxiliary","string","2"],["Wallpaper","string","1"],["QuickLookUIService (PID 382)","string","2"],["Finder","string","0"],["CoreLocationAgent","string","1"],["talagentd","string","1"],["TextInputMenuAgent","string","1"],["Dock Extra","string","1"],["AirPlay Screen Mirroring","string","1"],["Spotlight","string","1"],["CursorUIViewService","string","2"],["TextInputSwitcher","string","1"],["UIKitSystem","string","2"],["chronod","string","2"],["Single Sign-On","string","1"],["CalendarWidgetExtension","string","2"],["SoftwareUpdateNotificationManager","string","1"],["IOUIAgent","string","1"],["AppSSODaemon","string","2"],["Wi-Fi",
+- PASS: internet speed and open apps: [{"down":3305.5717336439525,"up":759.8524558338187},[{"id":"com.apple.TextEdit","name":"TextEdit","mem":49250304}]]
 - PASS: an open app closes
 - PASS: search finds 89 apps, for example Activity Monitor, AirPort Utility, App Store
-- PASS: a screenshot is kept: [["Screenshot 2027-01-01 11.20.28.png","900 × 900"]]
+- PASS: a screenshot is kept: [["Screenshot 2027-01-01 12.06.43.png","900 × 900"]]
 - PASS: text in the picture: {"words":4} "Order 2048 is ready"
 - PASS: microphone off and on
 - PASS: Tapu Edge: a slide shows in the island
@@ -34,22 +34,22 @@ x86_64
 
 ```
 
-[2041:0101/111944.663024:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
-[2041:0101/111944.664420:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
-[2041:0101/111944.664466:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
-[2041:0101/111944.664501:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
-[2041:0101/111944.911648:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
-2027-01-01 11:19:45.297 Tapu[2036:9229] NSWindow does not support nonactivating panel styleMask 0x80
-2027-01-01 11:19:45.300 Tapu[2036:9229] NSWindow does not support nonactivating panel styleMask 0x80
-2027-01-01 11:19:45.303 Tapu[2036:9229] NSWindow does not support nonactivating panel styleMask 0x80
-2027-01-01 11:19:45.364 Tapu[2036:9229] NSWindow does not support nonactivating panel styleMask 0x80
-2027-01-01 11:19:46.127 Tapu Helper[2048:9424] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
-2027-01-01 11:19:46.127 Tapu Helper[2048:9422] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
-2027-01-01 11:19:46.136 Tapu Helper[2048:9422] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
-[2057:0101/111946.468224:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
-[2057:0101/111946.477603:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
-[2057:0101/111946.477630:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
-[2057:0101/111946.477641:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
-[2057:0101/111946.545238:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+[1836:0101/120557.862524:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1836:0101/120557.866805:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1836:0101/120557.867108:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1836:0101/120557.867649:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1836:0101/120558.245916:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+2027-01-01 12:05:59.215 Tapu[1831:8507] NSWindow does not support nonactivating panel styleMask 0x80
+2027-01-01 12:05:59.240 Tapu[1831:8507] NSWindow does not support nonactivating panel styleMask 0x80
+2027-01-01 12:05:59.261 Tapu[1831:8507] NSWindow does not support nonactivating panel styleMask 0x80
+2027-01-01 12:05:59.329 Tapu[1831:8507] NSWindow does not support nonactivating panel styleMask 0x80
+2027-01-01 12:05:59.927 Tapu Helper[1840:8722] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 12:05:59.927 Tapu Helper[1840:8721] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 12:05:59.933 Tapu Helper[1840:8721] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+[1851:0101/120600.230981:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1851:0101/120600.231806:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1851:0101/120600.231845:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1851:0101/120600.231891:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1851:0101/120600.296512:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
 
 ```
