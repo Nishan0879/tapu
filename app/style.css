@@ -18,10 +18,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:transparent;user-selec
 [data-mode=open] #panel{opacity:1;pointer-events:auto;transition:opacity .2s .08s}
 #tabs{display:flex;height:72px;padding:0 10px;align-items:flex-end;gap:2px;flex:none}
 #tabs button{flex:1;height:66px;border:0;background:none;color:#fff;font:inherit;font-weight:600;font-size:14px;display:flex;align-items:flex-end;justify-content:center;gap:0;padding:0;border-radius:18px 18px 0 0;cursor:pointer}
-#tabs svg{width:46px;height:46px;flex:none;transition:transform .3s var(--ease);transform:translateY(7px);overflow:visible}
-#tabs button:hover svg{transform:translateY(2px)}
+#tabs svg{width:46px;height:46px;flex:none;transition:transform .3s var(--ease);transform:translateY(-5px);overflow:visible}
+#tabs button:hover svg{transform:translateY(-10px)}
 #tabs button[aria-selected=true]{flex:1.9;gap:10px}
-#tabs button[aria-selected=true] svg{transform:translateY(1px) scale(1.08);transform-origin:50% 100%}
+#tabs button[aria-selected=true] svg{transform:translateY(-5px) scale(1.08);transform-origin:50% 100%}
 #tabs span{display:none;padding-bottom:12px;font-size:17px;letter-spacing:-.01em}#tabs [aria-selected=true] span{display:block}
 #room{flex:1;min-height:0;background:var(--room);border-radius:20px 20px 23px 23px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;transition:background .2s;position:relative;z-index:1}
 :focus-visible{outline:2.5px solid var(--ink);outline-offset:2px}#tabs :focus-visible{outline-color:#fff;outline-offset:-3px}
@@ -53,7 +53,7 @@ input::placeholder,textarea::placeholder{color:rgb(var(--i)/0.66)}input:focus,te
 .last{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation:none!important}}
 /* nine tabs */
-#tabs{padding:0 6px;gap:0}#tabs svg{width:var(--tab,42px);height:var(--tab,42px)}#tabs button{min-width:0}#tabs button[aria-selected=true]{flex:none;width:146px;gap:9px}
+#tabs{padding:0 6px;gap:0}#tabs svg{width:calc(var(--tab,42px) - 4px);height:calc(var(--tab,42px) - 4px)}#tabs button{min-width:0}#tabs button[aria-selected=true]{flex:none;width:146px;gap:9px}
 /* alerts */
 #island.alert[data-mode=pop]{background:#ffc24b}#island.alert[data-mode=pop] #poptext{color:var(--ink);font-weight:600}
 #alert{position:absolute;left:24px;right:24px;bottom:22px;z-index:3;background:var(--ink);color:#fff;font-weight:600;border-radius:14px;padding:13px 16px;cursor:pointer}

@@ -55,6 +55,7 @@ function showPeek(k) {
 function tick() {
   $('#clock').textContent = S?.timer?.running ? mmss(timerLeft()) : S?.watch?.from ? mmss(watchNow() - 999) : new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   if (mode === 'idle') showPeek();
+  const day = String(new Date().getDate()); for (const n of document.querySelectorAll('.day')) if (n.textContent !== day) n.textContent = day;   // the date on the calendar
   const n = (S?.inbox || []).filter(m => m.unread).length, u = $('#unread'); u.hidden = !n; u.textContent = n > 9 ? '9+' : n;
   if (mode === 'open') room.querySelectorAll('[data-live]').forEach(n => LIVE[n.dataset.live]?.(n));
 }

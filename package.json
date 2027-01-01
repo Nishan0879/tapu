@@ -1,7 +1,7 @@
 {
   "name": "tapu",
   "productName": "Tapu",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "A small island at the top of your Windows screen",
   "license": "MIT",
   "main": "app/main.js",
