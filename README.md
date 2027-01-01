@@ -32,7 +32,7 @@ More things it can do:
 - Write a note with your voice, with the voice typing of Windows (Notes, Speak).
 - Change the colors, the size and the helpers that show (PC, Look).
 
-With [Tapu Edge](https://github.com/Nishan0879/kinara), your touchpad edges control volume, brightness, video position and tabs, and the slides can show in the island.
+With [Tapu Edge](https://github.com/Nishan0879/tapu-edge), your touchpad edges control volume, brightness, video position and tabs, and the slides can show in the island.
 
 ## Download
 

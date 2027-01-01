@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { repository: Nishan0879/kinara, ref: main, path: edge }
+        with: { repository: Nishan0879/tapu-edge, ref: main, path: edge }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: actions/setup-python@v5
