@@ -44,7 +44,7 @@ jobs:
       - run: node scripts/mac-test.mjs "app-under-test/Tapu.app" "${{ matrix.name }}"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "result-${{ matrix.name }}", path: test-results }
+        with: { name: "result-${{ matrix.name }}", path: "test-results/${{ matrix.name }}*" }
   save:
     needs: test
     if: always()
