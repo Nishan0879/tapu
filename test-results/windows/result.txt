@@ -1,5 +1,5 @@
 Windows 10.0.26100
-PASS  the installer works  (0.6.0.0)
+PASS  the installer works  (0.6.1.0)
 PASS  an old "Start with Windows" entry moves to the installed copy
 PASS  Ask Claude is gone
 PASS  a copy from another program shows in Tapu
@@ -7,7 +7,7 @@ PASS  a fast click opens the first helper
 PASS  the Windows helper script answers  ({"media":null,"mediaOk":true,"vol":null,"mute":false,"bright":null,"error":"","monitors":[{"y":0,"bright":-1,"x":0}],"mic":null})
 PASS  the PC page: monitors  ([["Monitor",true,null]])
 PASS  Windows and Tapu agree on the place of each monitor
-PASS  the PC page: open apps and internet speed  ([{"down":108.60033726812816,"up":839.123102866779},[{"id":"WindowsTerminal","name":"Windows Terminal Host","mem":19587072},{"id":"charmap","name":"Character Map","mem":3497984}]])
+PASS  the PC page: open apps and internet speed  ([{"down":5323.4584912159835,"up":1076.817085773338},[{"id":"WindowsTerminal","name":"Windows Terminal Host","mem":19759104},{"id":"charmap","name":"Character Map","mem":3518464}]])
 PASS  the PC page: close an app
 PASS  search finds the programs of Windows  (153, for example 7-Zip File Manager, Administrative Tools, Anaconda PowerShell Prompt, Anaconda Prompt)
 PASS  a screenshot is kept, and its text is copied  (700 × 200, read: Order 2048 is ready)
