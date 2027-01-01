@@ -4,8 +4,9 @@ const net = require('net');
 const ACTS = ['hello', 'volume', 'brightness', 'media', 'tabs', 'zoom', 'desktops', 'open'];
 const clean = (s, n) => String(s ?? '').replace(/[\x00-\x1f]/g, ' ').slice(0, n);
 module.exports = function startBridge({ canShow, onLevel, onOpen }) {
-  const where = process.env.TAPU_TEST_PIPE || (process.platform === 'win32' ? '\\\\.\\pipe\\tapu-island' : '');
+  const where = process.env.TAPU_TEST_PIPE || (process.platform === 'win32' ? '\\\\.\\pipe\\tapu-island' : process.platform === 'darwin' ? require('path').join(require('electron').app.getPath('userData'), 'edge.sock') : '');
   if (!where) return;
+  if (!where.startsWith('\\\\')) require('fs').rmSync(where, { force: true });   // left by a copy that did not close
   const server = net.createServer(sock => {
     let buf = ''; sock.setEncoding('utf8'); sock.on('error', () => { });
     sock.on('data', d => {

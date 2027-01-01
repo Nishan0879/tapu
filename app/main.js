@@ -384,7 +384,7 @@ function stats() {
   let disk = null; try { const d = fs.statfsSync(process.platform === 'win32' ? (process.env.SystemDrive || 'C:') + '\\' : '/'); disk = { free: d.bavail * d.bsize, total: d.blocks * d.bsize }; } catch { }
   let free = os.freemem();
   if (MAC) { const m = process.getSystemMemoryInfo(); free = (m.free + (m.fileBacked || 0) + (m.purgeable || 0)) * 1024; }   // macOS counts cached files as used
-  if (!MAC && Date.now() - pcAsked > 2900) { pcAsked = Date.now(); helper?.send({ c: 'status' }); }
+  if (Date.now() - pcAsked > (MAC ? 3900 : 2900)) { pcAsked = Date.now(); helper?.send({ c: 'status' }); }
   return { speed: pcMore.speed || null, apps: pcMore.apps || [], cpu, mem: { free, total: os.totalmem() }, disk, up: os.uptime() };
 }
 function webUrl(u) {

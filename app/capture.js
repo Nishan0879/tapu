@@ -22,9 +22,9 @@ module.exports = function capture({ helper, newId }) {
     },
     // answers { text } or { error }
     read(file) {
-      if (process.platform !== 'win32' && !process.env.TAPU_TEST_HELPER) return Promise.resolve({ error: 'This works only on Windows.' });
+      if (process.platform === 'linux' && !process.env.TAPU_TEST_HELPER) return Promise.resolve({ error: 'This works only on Windows and Mac.' });
       return new Promise(done => {
-        const no = ++askNo, end = r => { clearTimeout(t); waiting.delete(no); done(r); }, t = setTimeout(() => end({ error: 'Windows did not answer. Try again.' }), 20000);
+        const no = ++askNo, end = r => { clearTimeout(t); waiting.delete(no); done(r); }, t = setTimeout(() => end({ error: 'No answer. Try again.' }), 20000);
         waiting.set(no, end); helper()?.send({ c: 'ocr', id: no, path: file });
       });
     },

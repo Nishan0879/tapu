@@ -28,7 +28,6 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, zip: Tapu-Mac-Apple-chip, name: apple-chip }
-          - { os: macos-26, zip: Tapu-Mac-Apple-chip, name: apple-chip-macos26 }
           - { os: macos-15-intel, zip: Tapu-Mac-Intel, name: intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -39,6 +38,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: Tapu-Mac, path: zips }
       - run: ditto -x -k "zips/${{ matrix.zip }}.zip" app-under-test && npm i --no-save --ignore-scripts playwright-core
+      - uses: actions/checkout@v4
+        with: { repository: Nishan0879/kinara, ref: mac, path: edge }
+      - run: sh edge/mac/build.sh
       - run: node scripts/mac-test.mjs "app-under-test/Tapu.app" "${{ matrix.name }}"
       - uses: actions/upload-artifact@v4
         if: always()

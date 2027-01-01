@@ -55,8 +55,7 @@ let closing = '', closingAt = 0;
 function status() {
   const s = lastStats; if (!s) return [];
   const fact = (name, text) => el('div', { className: 'meter fact' }, el('span', { textContent: name }), el('span', { className: 'num', textContent: text }));
-  const left = el('div', { className: 'meters' }, ...meters(), ...(S.mac ? [] : [fact('Internet', s.speed ? `${speed(s.speed.down)} down, ${speed(s.speed.up)} up` : 'Measuring')]), fact('PC is on', onFor(s.up)));
-  if (S.mac) return [left];
+  const left = el('div', { className: 'meters' }, ...meters(), fact('Internet', s.speed ? `${speed(s.speed.down)} down, ${speed(s.speed.up)} up` : 'Measuring'), fact(S.mac ? 'Mac is on' : 'PC is on', onFor(s.up)));
   return [left, el('div', { className: 'heavy' }, el('b', { textContent: 'Largest open apps' }), ...(s.apps.length ? s.apps.map(a => {
     const sure = closing === a.id && Date.now() - closingAt < 4000;
     return el('div', { className: 'app' }, el('span', { className: 'grow last', textContent: a.name, title: a.name }), el('span', { className: 'num', textContent: a.mem < 1e9 ? Math.round(a.mem / 1e6) + ' MB' : (a.mem / 1e9).toFixed(1) + ' GB' }),
@@ -144,12 +143,12 @@ const moreRooms = {
 
   shot() {
     const go1 = btn('Take a screenshot', async () => { message = ''; close(); setTimeout(async () => { const e = await run('capture'); if (e) popHere('shot', e); }, 420); }, 'btn');
-    if (!S.shots.length) return [empty('Capture a part of the screen', S.mac ? 'Select an area. Tapu keeps the picture here.' : 'Select an area. Tapu keeps the picture here and can copy the text in it.'), el('div', { className: 'row' }, go1)];
+    if (!S.shots.length) return [empty('Capture a part of the screen', S.mac ? 'Select an area. Tapu keeps the picture here and can copy the text in it. macOS asks one time for the permission to record the screen.' : 'Select an area. Tapu keeps the picture here and can copy the text in it.'), el('div', { className: 'row' }, go1)];
     const cur = S.shots.find(s => s.id === shotId) || S.shots[0]; shotId = cur.id;
     const big = el('button', { type: 'button', className: 'bigshot', title: 'Click to open. Drag out to use.', draggable: true, onclick: () => run('openFile', cur.id) }, el('img', { src: cur.icon, alt: cur.name }));
     big.addEventListener('dragstart', e => { e.preventDefault(); tapu.drag(cur.id); });
     return [el('div', { className: 'shots' }, big, el('div', { className: 'side' }, go1, el('div', { className: 'list strip' }, ...S.shots.map(s => { const b = el('button', { type: 'button', onclick: () => { shotId = s.id; message = ''; render(); }, title: s.name }, el('img', { src: s.icon, alt: s.name })); b.setAttribute('aria-current', s === cur); return b; })))),
-      el('div', { className: 'row' }, btn('Copy picture', async () => { await run('copyShot', cur.id); close(); }, 'btn quiet'), S.mac ? null : btn('Copy text', async e => { e.target.textContent = 'Reading'; popText(await run('readShot', cur.id)); }, 'btn quiet'), btn('Show folder', () => run('showFile', cur.id)), btn('Remove', () => { shotId = ''; run('dropShot', cur.id); }, 'link', { title: 'Take it off this list. The file stays in Pictures, Tapu.' }), el('span', { className: 'hint last grow', textContent: message || cur.size }))];
+      el('div', { className: 'row' }, btn('Copy picture', async () => { await run('copyShot', cur.id); close(); }, 'btn quiet'), btn('Copy text', async e => { e.target.textContent = 'Reading'; popText(await run('readShot', cur.id)); }, 'btn quiet'), btn('Show folder', () => run('showFile', cur.id)), btn('Remove', () => { shotId = ''; run('dropShot', cur.id); }, 'link', { title: 'Take it off this list. The file stays in Pictures, Tapu.' }), el('span', { className: 'hint last grow', textContent: message || cur.size }))];
   },
 
   music() {

@@ -24,9 +24,25 @@ PERMISSIONS (macOS asks for each one when it is necessary)
 - Paste from other apps: for the copy history. Choose "Allow".
 - Local network and Downloads: for files from your phone.
 
+- Screen recording: for the Capture helper. Open Tapu again after you allow it.
+
+NEW IN 0.6
+- Search: open Tapu and type. It finds apps, notes, copies, files and more.
+- Capture: take a screenshot and copy the text in it.
+- Clipboard, Replies: keep the texts that you send often.
+- Today: a Join button for online meetings, and a microphone button.
+- Timer: focus time. Mac, Status: internet speed and the largest open apps.
+- Mac, Look: colors, size, and which helpers show.
+- Tapu Edge for Mac works with Tapu.
+- "Ask" is removed. Your data stays.
+
 NOT IN THE MAC VERSION
-- Brightness, and music from browsers. macOS does not permit them simply.
+- Messages from other apps, and voice notes. macOS does not permit an app to
+  read notifications. To speak a note, use the dictation key of your Mac.
+- Brightness, and music from browsers. Tapu Edge can change the brightness.
 
 PRIVACY
-Notes, pinned copies and the shelf list stay on your Mac.
-Weather sends your city to open-meteo.com.
+Notes, pinned copies and the shelf list stay on your Mac. macOS reads the text in
+a picture on your Mac. "Search the web" opens Google only when you click it.
+Weather sends your city to open-meteo.com. Tapu asks GitHub twice a day if there
+is a new version.

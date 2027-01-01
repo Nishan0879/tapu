@@ -133,7 +133,7 @@ const rooms = {
         if (c.kind === 'image') main.append(el('img', { src: c.thumb, alt: '' }), 'Image, ' + c.size); else { const col = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.text.trim()); if (col) main.append(el('i', { className: 'swatch', style: 'background:' + col[0] })); main.append(c.text.trim().replace(/\s+/g, ' ').slice(0, 200)); }
         return el('div', { className: 'clip' }, main,
           c.kind === 'text' && /^https?:\/\/\S+$/i.test(c.text.trim()) ? btn('Open', () => run('openLink', c.id)) : null,
-          c.kind === 'image' && !S.mac ? btn('Copy text', async e => { e.target.textContent = 'Reading'; const r = await run('readClip', c.id); popText(r); }) : null,
+          c.kind === 'image' ? btn('Copy text', async e => { e.target.textContent = 'Reading'; const r = await run('readClip', c.id); popText(r); }) : null,
           c.kind === 'text' ? btn(c.pinned ? 'Unpin' : 'Pin', () => run('pin', c.id), 'link' + (c.pinned ? ' on' : '')) : null,
           btn('Delete', () => run('dropClip', c.id)));
       }));
