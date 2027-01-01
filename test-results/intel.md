@@ -15,8 +15,16 @@ x86_64
 - PASS: island opens: 628,0,664,404
 - PASS: music helper runs. volume=0 note= error=
 - PASS: volume control: 35
-- PASS: status: memory 11.8 of 15.0 GB free, disk 111 GB free
+- PASS: status: memory 11.6 of 15.0 GB free, disk 111 GB free
 - PASS: phone page answers 
+- PASS: helpers: clip notes send shelf music today timer shot find pc
+- FAIL: internet speed and open apps: [{"down":20828.9500509684,"up":961.8756371049949},[]]
+- PASS: search finds 89 apps, for example Activity Monitor, AirPort Utility, App Store
+- PASS: a screenshot is kept: [["Screenshot 2027-01-01 11.01.44.png","900 × 900"]]
+- PASS: text in the picture: {"words":4} "Order 2048 is ready"
+- PASS: microphone off and on
+- PASS: Tapu Edge: a slide shows in the island
+- PASS: Tapu Edge: a corner opens Tapu
 - PASS: island closes
 - PASS: no page errors 
 - PASS: app still runs at the end
@@ -24,22 +32,22 @@ x86_64
 
 ```
 
-[1349:1231/111125.262712:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
-[1349:1231/111125.263446:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
-[1349:1231/111125.263470:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
-[1349:1231/111125.263490:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
-[1349:1231/111125.375427:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
-2026-12-31 11:11:25.525 Tapu[1345:7194] NSWindow does not support nonactivating panel styleMask 0x80
-2026-12-31 11:11:25.526 Tapu[1345:7194] NSWindow does not support nonactivating panel styleMask 0x80
-2026-12-31 11:11:25.528 Tapu[1345:7194] NSWindow does not support nonactivating panel styleMask 0x80
-2026-12-31 11:11:25.697 Tapu[1345:7194] NSWindow does not support nonactivating panel styleMask 0x80
-2026-12-31 11:11:25.899 Tapu Helper[1350:7335] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
-2026-12-31 11:11:25.899 Tapu Helper[1350:7330] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
-2026-12-31 11:11:25.904 Tapu Helper[1350:7330] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
-[1361:1231/111126.163087:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
-[1361:1231/111126.163558:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
-[1361:1231/111126.163588:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
-[1361:1231/111126.163606:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
-[1361:1231/111126.261741:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+[1966:0101/110107.709693:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1966:0101/110107.710528:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1966:0101/110107.710558:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1966:0101/110107.710579:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1966:0101/110108.231022:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+2027-01-01 11:01:08.334 Tapu[1960:9286] NSWindow does not support nonactivating panel styleMask 0x80
+2027-01-01 11:01:08.337 Tapu[1960:9286] NSWindow does not support nonactivating panel styleMask 0x80
+2027-01-01 11:01:08.340 Tapu[1960:9286] NSWindow does not support nonactivating panel styleMask 0x80
+2027-01-01 11:01:08.518 Tapu[1960:9286] NSWindow does not support nonactivating panel styleMask 0x80
+2027-01-01 11:01:08.806 Tapu Helper[1967:9445] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 11:01:08.806 Tapu Helper[1967:9447] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+2027-01-01 11:01:08.934 Tapu Helper[1967:9445] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+[1979:0101/110109.556256:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1979:0101/110109.556964:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1979:0101/110109.557000:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[1979:0101/110109.557028:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[1979:0101/110109.774454:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
 
 ```
