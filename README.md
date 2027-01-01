@@ -43,6 +43,8 @@ Open the [newest release](https://github.com/Nishan0879/tapu/releases/latest) an
 
 They are for Windows 10 and 11 (64-bit). The app is not signed, so Windows can show a warning.
 
+**Mac:** get `Tapu-Mac-Apple-chip.zip` (M1 or newer) or `Tapu-Mac-Intel.zip` from the same page, and follow "Read me first" in it. The Mac version does not have messages from other apps and voice notes.
+
 Move the pointer to the top center of the screen, or press `Ctrl+Shift+Space`.
 
 ## Run it from the code
