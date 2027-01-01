@@ -35,7 +35,7 @@ const OCR = `function run(a) { ObjC.import('Vision'); ObjC.import('AppKit');
   const out = [], list = r.results; for (let i = 0; i < list.count; i++) { const c = list.objectAtIndex(i).topCandidates(1); if (c.count) out.push(ObjC.unwrap(c.objectAtIndex(0).string)); }
   return JSON.stringify({ text: out.join('\\n') }); }`;
 // The apps in the Dock: name and place
-const OPEN = `ObjC.import('AppKit'); const l = $.NSWorkspace.sharedWorkspace.runningApplications, o = []; for (let i = 0; i < l.count; i++) { const a = l.objectAtIndex(i); if (a.activationPolicy !== 0) continue; try { o.push([ObjC.unwrap(a.localizedName), ObjC.unwrap(a.bundleURL.path), ObjC.unwrap(a.bundleIdentifier) || '']); } catch (e) { } } JSON.stringify(o)`;
+const OPEN = `ObjC.import('AppKit'); const l = $.NSWorkspace.sharedWorkspace.runningApplications, o = []; for (let i = 0; i < l.count; i++) { const a = l.objectAtIndex(i); if (Number(a.activationPolicy) !== 0) continue; try { o.push([ObjC.unwrap(a.localizedName), ObjC.unwrap(a.bundleURL.path), ObjC.unwrap(a.bundleIdentifier) || '']); } catch (e) { } } JSON.stringify(o)`;
 const CLOSE = `function run(a) { ObjC.import('AppKit'); const l = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(a[0]); for (let i = 0; i < l.count; i++) l.objectAtIndex(i).terminate; }`;
 const read = (cmd, args, ms = 15000) => new Promise(done => execFile(cmd, args, { timeout: ms, maxBuffer: 2e7 }, (e, out) => done(e && !out ? '' : String(out))));
 async function status() {
