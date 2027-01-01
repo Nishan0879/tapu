@@ -29,9 +29,11 @@ namespace Tapu {
   [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
   public static class Win {
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
-    static IAudioEndpointVolume Ep() {
+    static IAudioEndpointVolume Ep() { return Ep(0); }
+    // 0: sound out, 1: microphone
+    static IAudioEndpointVolume Ep(int flow) {
       IMMDevice d; object o; Guid iid = typeof(IAudioEndpointVolume).GUID;
-      Marshal.ThrowExceptionForHR(((IMMDeviceEnumerator)(object)new MMDeviceEnumerator()).GetDefaultAudioEndpoint(0, 1, out d));
+      Marshal.ThrowExceptionForHR(((IMMDeviceEnumerator)(object)new MMDeviceEnumerator()).GetDefaultAudioEndpoint(flow, 1, out d));
       Marshal.ThrowExceptionForHR(d.Activate(ref iid, 23, IntPtr.Zero, out o));
       return (IAudioEndpointVolume)o;
     }
@@ -39,6 +41,11 @@ namespace Tapu {
     public static bool Muted() { bool m; Marshal.ThrowExceptionForHR(Ep().GetMute(out m)); return m; }
     public static void SetVolume(int v) { Guid g = Guid.Empty; Ep().SetMasterVolumeLevelScalar(Math.Max(0, Math.Min(100, v)) / 100f, ref g); }
     public static void SetMuted(bool m) { Guid g = Guid.Empty; Ep().SetMute(m, ref g); }
+    public static bool MicMuted() { bool m; Marshal.ThrowExceptionForHR(Ep(1).GetMute(out m)); return m; }
+    public static void SetMicMuted(bool m) { Guid g = Guid.Empty; Ep(1).SetMute(m, ref g); }
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
+    // Windows key + H: voice typing of Windows
+    public static void Dictate() { keybd_event(0x5B, 0, 1, IntPtr.Zero); keybd_event(0x48, 0, 0, IntPtr.Zero); keybd_event(0x48, 0, 2, IntPtr.Zero); keybd_event(0x5B, 0, 3, IntPtr.Zero); }
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr w, uint f);
     // The monitor of the window in front: left and top, in pixels
@@ -150,6 +157,7 @@ function Snapshot {
   $o = @{ media = $m; mediaOk = [bool]$script:mgr }
   if ($script:audioOk) {
     try { $o.vol = [Tapu.Win]::Volume(); $o.mute = [Tapu.Win]::Muted() } catch { }
+    try { $o.mic = [Tapu.Win]::MicMuted() } catch { }   # no microphone: nothing is sent
     try { $o.full = [Tapu.Win]::FullScreen(); if ($o.full) { $o.fullAt = [Tapu.Win]::FrontMonitor() } } catch { }
   }
   Send $o
@@ -185,6 +193,24 @@ function CheckToasts {
   }
   $script:seen = $now
 }
+# The text in a picture, read by Windows on this computer
+function ReadPicture($c) {
+  $a = @{ id = [int]$c.id; text = ''; error = '' }; $stream = $null
+  try {
+    $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+    $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics, ContentType = WindowsRuntime]
+    $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+    $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+    if (-not $engine) { throw 'Windows cannot read text in your language. Add English in Windows Settings, Language.' }
+    $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync([string]$c.path)) ([Windows.Storage.StorageFile])
+    $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+    $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+    $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+    $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+    $a.text = (@($result.Lines | ForEach-Object { $_.Text }) -join "`n")
+  } catch { $a.error = [string]$_.Exception.GetBaseException().Message } finally { if ($stream) { try { $stream.Dispose() } catch { } } }
+  Send @{ ocr = $a }
+}
 function Monitors { try { Send @{ monitors = @([Tapu.Win]::Monitors(0, 0, -1) | ForEach-Object { @{ x = $_[0]; y = $_[1]; bright = $_[2] } }) } } catch { Send @{ log = 'monitors: ' + $_.Exception.Message } } }
 # Apps with a window, by memory. Browser pages and other parts of an app are counted together.
 $appNames = @{}; $notApps = 'explorer', 'TextInputHost', 'ApplicationFrameHost', 'SystemSettings', 'ShellExperienceHost', 'StartMenuExperienceHost', 'SearchHost', 'LockApp', 'Tapu'
@@ -214,6 +240,9 @@ function Run($c) {
     'prev' { if ($script:session) { $null = $script:session.TrySkipPreviousAsync() } }
     'seek' { if ($script:session) { $null = $script:session.TryChangePlaybackPositionAsync([long]([double]$c.v * 10000000)) } }
     'vol' { [Tapu.Win]::SetVolume([int]$c.v) }
+    'mic' { [Tapu.Win]::SetMicMuted([bool]$c.v) }
+    'dictate' { Start-Sleep -Milliseconds 120; [Tapu.Win]::Dictate() }
+    'ocr' { ReadPicture $c }
     'toasts' { if ($c.v) { StartToasts } else { $script:listener = $null } }
     'monitors' { Monitors }
     'monitor' { $null = [Tapu.Win]::Monitors([int]$c.x, [int]$c.y, [int]$c.v) }
@@ -229,6 +258,7 @@ function Run($c) {
 }
 Send @{ bright = (Bright) }
 Monitors
+Send @{ ready = $true }
 $next = [DateTime]::MinValue
 $read = $in.ReadLineAsync()
 while ($true) {

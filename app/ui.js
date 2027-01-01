@@ -2,7 +2,8 @@ const $ = s => document.querySelector(s), island = $('#island'), room = $('#room
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
 const btn = (text, onclick, cls = 'link', props = {}) => el('button', { type: 'button', textContent: text, onclick, className: cls, ...props });
 const run = (name, arg) => tapu.do(name, arg);
-const order = ['clip', 'notes', 'send', 'shelf', 'music', 'today', 'timer', 'pc'];
+const MACOS = navigator.platform.startsWith('Mac'), all = ['clip', 'notes', 'send', 'shelf', 'music', 'today', 'timer', 'shot', 'msgs', 'find', 'pc'].filter(k => !(MACOS && k === 'msgs'));
+let order = all;   // the helpers that show
 let S = null, tab = 'clip', mode = 'idle', filter = '', noteId = null, cooldown = 0, shrink, popTimer, message = '', popFrom = null, popAlert = false, popMsg = 0;
 
 // ---------- opening and closing ----------
@@ -19,9 +20,9 @@ let openedAt = 0;
 // The click that opens the island must not also press what appears under the pointer.
 island.addEventListener('click', e => { if (Date.now() - openedAt < 380) { e.stopPropagation(); e.preventDefault(); } }, true);
 const open = () => { clearTimeout(popTimer); popMsg = 0; island.classList.remove('level', 'message'); if (mode !== 'open') { openedAt = Date.now(); if (popFrom) { tab = popFrom; popFrom = null; } showPeek(); setMode('open'); render(); } };
-const close = () => { if (mode === 'open') { message = ''; setMode('idle'); document.activeElement?.blur(); } };
+const close = () => { if (mode === 'open') { message = ''; speaking = false; setMode('idle'); document.activeElement?.blur(); } };
 
-let hover;
+let hover, typedIn = false;
 // A message waits while the pointer is on it, so there is time to click it.
 const onMessage = () => popMsg && mode === 'pop';
 const endPop = () => { popFrom = null; popAlert = false; popMsg = 0; island.classList.remove('alert', 'message'); if (mode === 'pop') { setMode('idle'); setTimeout(showPeek, 300); } };
@@ -32,10 +33,13 @@ island.addEventListener('mousedown', e => {
   clearTimeout(hover);
   if (onMessage()) { if (e.button) return; run('openMessage', popMsg); clearTimeout(popTimer); cooldown = Date.now() + 1200; return endPop(); }
   open(); run('focus'); });
-tapu.on('blur', close); tapu.on('leave', close);
+let speaking = false;   // the voice typing bar of Windows takes the focus; keep the note open
+tapu.on('blur', () => { if (!speaking) close(); }); tapu.on('leave', close);
 tapu.on('toggle', () => mode === 'open' ? close() : open());
 addEventListener('keydown', e => {
   if (e.key === 'Escape') close();
+  // Typing with no field selected starts a search
+  if (mode === 'open' && !e.ctrlKey && !e.metaKey && !e.altKey && /^[\p{L}\p{N}]$/u.test(e.key) && !e.target.closest?.('input,textarea') && order.includes('find')) { typedIn = true; go('find'); const f = room.querySelector('[data-keep=find]'); if (f) { query = ''; f.value = ''; f.focus(); } return; }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && order[e.key - 1]) { e.preventDefault(); go(order[e.key - 1]); }
 });
 
@@ -51,6 +55,7 @@ function showPeek(k) {
 function tick() {
   $('#clock').textContent = S?.timer?.running ? mmss(timerLeft()) : S?.watch?.from ? mmss(watchNow() - 999) : new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   if (mode === 'idle') showPeek();
+  const n = (S?.inbox || []).filter(m => m.unread).length, u = $('#unread'); u.hidden = !n; u.textContent = n > 9 ? '9+' : n;
   if (mode === 'open') room.querySelectorAll('[data-live]').forEach(n => LIVE[n.dataset.live]?.(n));
 }
 setInterval(tick, 250);
@@ -79,7 +84,7 @@ const popHere = (who, text) => onPop({ who, text });
 const onPop = p => {
   if (p.alert) chime();
   if (mode === 'open') {
-    if (p.alert) { const a = $('#alert'); a.textContent = p.text; a.hidden = false; clearTimeout(alertTimer); alertTimer = setTimeout(() => a.hidden = true, 9000); }
+    if (p.alert) { const a = $('#alert'); a.textContent = p.text; a.msg = p.msg; a.hidden = false; clearTimeout(alertTimer); alertTimer = setTimeout(() => a.hidden = true, 9000); }
     return;
   }
   if (popAlert && mode === 'pop' && !p.alert) return;   // a reminder is more important than a copy notice
@@ -89,10 +94,10 @@ const onPop = p => {
   clearTimeout(popTimer); if (!(popMsg && island.matches(':hover'))) popTimer = setTimeout(endPop, p.alert ? 9000 : popMsg ? 7000 : p.long ? 5000 : 2200);
 };
 tapu.on('pop', onPop);
-$('#alert').onclick = () => $('#alert').hidden = true;
+$('#alert').onclick = () => { const a = $('#alert'); a.hidden = true; if (a.msg) run('openMessage', a.msg); };
 
 // ---------- tabs ----------
-for (const k of order) {
+for (const k of all) {
   const b = el('button', { type: 'button', onclick: () => go(k), title: HELPERS[k].name });
   b.innerHTML = figure(k); b.append(el('span', { textContent: HELPERS[k].name }));
   b.setAttribute('role', 'tab'); b.setAttribute('aria-label', HELPERS[k].name); b.dataset.k = k; $('#tabs').append(b);
@@ -101,7 +106,7 @@ $('#tabs').addEventListener('keydown', e => {
   const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
   go(order[(order.indexOf(tab) + d + order.length) % order.length]); $('#tabs [aria-selected=true]').focus();
 });
-function go(k) { tab = k; sliding = false; message = ''; showPeek(); render(); }
+function go(k) { tab = k; speaking = false; sliding = false; message = ''; showPeek(); render(); }
 
 // Eyes follow the pointer.
 addEventListener('mousemove', e => {
@@ -118,6 +123,8 @@ let sliding = false;
 const rooms = {
   ...moreRooms,
   clip() {
+    const head = pick('clip', ['Copied', 'Replies'], sub.clip === 'Replies' ? null : el('span', { className: 'hint last', textContent: '' }));
+    if (sub.clip === 'Replies') return [head, ...replies()];
     const list = el('div', { className: 'list' });
     const fill = () => {
       const q = filter.toLowerCase(), hits = S.clips.filter(c => !q || (c.text || 'image').toLowerCase().includes(q)).sort((a, b) => !!b.pinned - !!a.pinned);
@@ -126,6 +133,7 @@ const rooms = {
         if (c.kind === 'image') main.append(el('img', { src: c.thumb, alt: '' }), 'Image, ' + c.size); else { const col = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.text.trim()); if (col) main.append(el('i', { className: 'swatch', style: 'background:' + col[0] })); main.append(c.text.trim().replace(/\s+/g, ' ').slice(0, 200)); }
         return el('div', { className: 'clip' }, main,
           c.kind === 'text' && /^https?:\/\/\S+$/i.test(c.text.trim()) ? btn('Open', () => run('openLink', c.id)) : null,
+          c.kind === 'image' && !S.mac ? btn('Copy text', async e => { e.target.textContent = 'Reading'; const r = await run('readClip', c.id); popText(r); }) : null,
           c.kind === 'text' ? btn(c.pinned ? 'Unpin' : 'Pin', () => run('pin', c.id), 'link' + (c.pinned ? ' on' : '')) : null,
           btn('Delete', () => run('dropClip', c.id)));
       }));
@@ -134,9 +142,11 @@ const rooms = {
     const search = el('input', { placeholder: 'Search what you copied', value: filter, oninput: e => { filter = e.target.value; fill(); } });
     search.dataset.keep = 'search'; search.setAttribute('aria-label', 'Search what you copied');
     const pause = btn(S.pauseClip ? 'Resume' : 'Pause', () => run('pauseClip'));
-    if (!S.clips.length) return [empty(S.pauseClip ? 'History is paused' : 'Copy something', S.pauseClip ? 'New copies are not kept until you resume.' : 'Your last 30 copies wait here. Click one to copy it again.'), el('div', { className: 'row' }, pause)];
+    if (!S.clips.length) return [head, empty(S.pauseClip ? 'History is paused' : 'Copy something', S.pauseClip ? 'New copies are not kept until you resume.' : 'Your last 30 copies wait here. Click one to copy it again.'), el('div', { className: 'row' }, pause)];
     fill();
-    return [el('div', { className: 'row' }, search, pause, btn('Clear', () => run('clearClips'), 'link', { title: 'Delete all copies that are not pinned' })), list];
+    head.lastChild.replaceWith(search); head.append(pause, btn('Clear', () => run('clearClips'), 'link', { title: 'Delete all copies that are not pinned' }));
+    head.querySelector('.grow').remove();
+    return [head, message ? el('p', { className: 'hint', textContent: message }) : null, list];
   },
   notes() {
     const add = btn('New note', async () => { noteId = await run('newNote'); render(); room.querySelector('textarea')?.focus(); }, 'btn');
@@ -149,7 +159,7 @@ const rooms = {
     const area = el('textarea', { value: cur.text, placeholder: 'Type here', oninput: e => { cur.text = e.target.value; list.querySelector('[aria-current=true]').textContent = title(cur.text); run('setNote', { id: cur.id, text: cur.text }); } });
     area.dataset.keep = 'note' + cur.id; area.setAttribute('aria-label', 'Note');
     return [el('div', { className: 'notes' }, el('aside', {}, add, list),
-      el('section', {}, area, el('div', { className: 'row' }, el('span', { className: 'grow' }), btn('Copy note', async () => { await run('copyText', cur.text); }), btn('Delete note', () => run('dropNote', cur.id)))))];
+      el('section', {}, area, el('div', { className: 'row' }, S.mac ? null : btn(speaking ? 'Done' : 'Speak', async () => { speaking = !speaking; render(); const n = room.querySelector('textarea'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); if (speaking) await run('dictate'); }, 'btn quiet', { title: 'Type with your voice. This opens the voice typing of Windows.' }), el('span', { className: 'grow' }), btn('Copy note', async () => { await run('copyText', cur.text); }), btn('Delete note', () => run('dropNote', cur.id)))))];
   },
   send() {
     const p = S.phone;
@@ -174,8 +184,8 @@ const rooms = {
 
 function render() {
   if (!S || mode !== 'open') return;
-  for (const b of $('#tabs').children) { const on = b.dataset.k === tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
-  room.style.setProperty('--room', HELPERS[tab].color);
+  for (const b of $('#tabs').children) { b.hidden = !order.includes(b.dataset.k); const on = b.dataset.k === tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
+  paint();
   // keep the cursor and scroll position when the room is redrawn
   const a = document.activeElement, keep = a?.dataset?.keep, sel = keep && [a.selectionStart, a.selectionEnd], typed = Object.fromEntries([...room.querySelectorAll('[data-draft]')].map(n => [n.dataset.keep, n.value])), top = room.querySelector('.list')?.scrollTop, same = room.dataset.tab === tab;
   room.replaceChildren(...rooms[tab]().filter(Boolean)); room.dataset.tab = tab; tick();
@@ -183,7 +193,16 @@ function render() {
   if (same && top) { const l = room.querySelector('.list'); if (l) l.scrollTop = top; }
   if (keep) { const n = room.querySelector(`[data-keep="${CSS.escape(keep)}"]`); if (n) { n.focus(); try { n.setSelectionRange(...sel); } catch { } } }
 }
-function shape() { document.body.classList.toggle('notch', S.notch > 0); document.body.style.setProperty('--nh', S.notch + 'px'); }
+// ---------- look ----------
+const LOOKS = { island: null, night: null, paper: '#f1ece1', mint: '#9fd8bf', sky: '#a5cdf2', rose: '#f6b3c4', lilac: '#c9b8f2', sand: '#ecd3a0' };
+function paint() {
+  const look = S.settings.look, own = HELPERS[tab].color;
+  document.body.classList.toggle('night', look === 'night');
+  room.style.setProperty('--own', own); room.style.setProperty('--room', look === 'night' ? `color-mix(in srgb, ${own} 13%, #141922)` : LOOKS[look] || own);
+  order = all.filter(k => k === 'pc' || !S.settings.hiddenTabs.includes(k));
+  document.body.style.setProperty('--tab', Math.min(42, Math.floor(450 / order.length)) + 'px');
+}
+function shape() { paint(); if (!order.includes(tab)) tab = order[0]; document.body.classList.toggle('notch', S.notch > 0); document.body.style.setProperty('--nh', S.notch + 'px'); }
 tapu.on('state', s => { S = s; shape(); if (sliding) S.pc.vol ??= 0; render(); });
 tapu.on('live', p => { const { vol, mute } = p; const redraw = S && tab === 'music' && !sliding && mute !== S.pc.mute; if (S) S.pc = p; if (redraw) render(); });
 run('state').then(s => { S = s; shape(); tick(); render(); });

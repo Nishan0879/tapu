@@ -21,9 +21,18 @@ async function readCalendar(raw, now = new Date(), days = 7) {
   for (const e of Object.values(data)) {
     if (e?.type !== 'VEVENT' || !e.start || text(e.status) === 'CANCELLED') continue;
     let list; try { list = ical.expandRecurringEvent(e, { from, to, expandOngoing: true }); } catch { continue; }
-    for (const i of list) out.push({ title: text(i.summary ?? e.summary) || 'No title', start: +i.start, end: +(i.end || i.start), allDay: !!i.isFullDay, place: text((i.event || e).location).slice(0, 120) });
+    for (const i of list) out.push({ title: text(i.summary ?? e.summary) || 'No title', start: +i.start, end: +(i.end || i.start), allDay: !!i.isFullDay, link: (v => meetingLink(v.conference, v['GOOGLE-CONFERENCE'], v.location, v.url, v.description))(i.event || e), place: text((i.event || e).location).slice(0, 120) });
   }
   return out.filter(e => e.end > +now || (e.allDay && e.start >= +from)).sort((a, b) => a.start - b.start).slice(0, 60);
+}
+// The link of an online meeting, from the place or the description of the event. Only known meeting services.
+function meetingLink(...parts) {
+  for (const raw of parts) for (const m of text(raw).replace(/&amp;/g, '&').matchAll(/https:\/\/[^\s<>"'\\)\]]+/g)) {
+    let u; try { u = new URL(m[0].replace(/[.,;]+$/, '')); } catch { continue; }
+    const h = u.hostname, p = u.pathname;
+    if (h === 'meet.google.com' && p.length > 5 || /(^|\.)zoom\.us$/.test(h) && /^\/(j|w|my|s)\//.test(p) || h === 'teams.microsoft.com' && /^\/(l\/meetup-join|meet)\//.test(p) || h === 'teams.live.com' && /^\/meet\//.test(p) || /(^|\.)webex\.com$/.test(h) && p.length > 1 || h === 'meet.jit.si' && p.length > 1) return u.href;
+  }
+  return '';
 }
 const loadCalendar = async url => readCalendar(await get(calUrl(url)));
 
@@ -37,4 +46,4 @@ async function loadWeather(c) {
   const j = JSON.parse(await get(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto`));
   return { city: c.name, now: Math.round(j.current.temperature_2m), sky: SKY.find(([n]) => j.current.weather_code <= n)?.[1] || '', low: Math.round(j.daily.temperature_2m_min[0]), high: Math.round(j.daily.temperature_2m_max[0]), rain: j.daily.precipitation_probability_max[0] };
 }
-module.exports = { calUrl, readCalendar, loadCalendar, findCity, loadWeather };
+module.exports = { meetingLink, calUrl, readCalendar, loadCalendar, findCity, loadWeather };

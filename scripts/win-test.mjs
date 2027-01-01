@@ -14,7 +14,7 @@ ps(`Set-ItemProperty '${run}' 'electron.app.Tapu' 'C:\\old\\Tapu.exe'`);
 const app = await _electron.launch({ executablePath: exe }), w = await app.firstWindow(), errs = []; w.on('pageerror', e => errs.push(e.message)); await S(6000);
 const shot = n => w.screenshot({ path: `${out}/${n}.png` });
 await check('an old "Start with Windows" entry moves to the installed copy', () => ps(`(Get-ItemProperty '${run}').'electron.app.Tapu'`).toLowerCase().includes('programs\\tapu'));
-await check('Ask Claude is gone', async () => await w.evaluate(() => !order.includes('ask') && order.length === 8 && !HELPERS.ask));
+await check('Ask Claude is gone', async () => await w.evaluate(() => !order.includes('ask') && order.length === 11 && !HELPERS.ask));
 await check('a copy from another program shows in Tapu', async () => { ps("Set-Clipboard 'hello from Windows'"); await until(() => w.evaluate(() => S.clips.some(c => c.text === 'hello from Windows'))); });
 await check('a fast click opens the first helper', async () => { await w.mouse.move(75, 12); await w.mouse.down(); await S(60); await w.mouse.up(); await S(700); const t = await w.evaluate(() => [mode, tab].join()); await shot('open'); await w.keyboard.press('Escape'); await S(900); if (t !== 'open,clip') throw new Error(t); });
 await check('the Windows helper script answers', async () => JSON.stringify(await until(() => w.evaluate(() => S.pc && Object.keys(S.pc).length ? S.pc : null))).slice(0, 240));
@@ -23,6 +23,14 @@ await check('Windows and Tapu agree on the place of each monitor', async () => a
 const pad = spawn('charmap.exe', [], { stdio: 'ignore' }); await S(2500);
 await check('the PC page: open apps and internet speed', async () => { const r = await until(async () => { const s = await w.evaluate(() => run('stats')); return s.apps.some(a => /charmap/i.test(a.id)) && s.speed ? s : null; }, 30000); await w.evaluate(() => { open(); go('pc'); sub.pc = 'Status'; render(); }); await S(500); await shot('pc'); await w.evaluate(() => close()); await S(900); return JSON.stringify([r.speed, r.apps]).slice(0, 230); });
 await check('the PC page: close an app', async () => { await w.evaluate(() => run('closeApp', 'charmap')); await until(() => pad.exitCode !== null); });
+await check('search finds the programs of Windows', async () => { const p = await w.evaluate(() => run('programs')); if (!p.length) throw new Error('none'); return p.length + ', for example ' + p.slice(0, 4).join(', '); });
+await check('a screenshot is kept, and its text is copied', async () => {
+  await app.evaluate(({ shell }) => { shell.was = shell.openExternal; shell.openExternal = async () => { }; }); await w.evaluate(() => run('capture'));
+  ps(`Add-Type -AssemblyName System.Drawing,System.Windows.Forms;$b=New-Object System.Drawing.Bitmap 700,200;$g=[System.Drawing.Graphics]::FromImage($b);$g.Clear([System.Drawing.Color]::White);$g.DrawString("Order 2048 is ready",(New-Object System.Drawing.Font 'Arial',40),[System.Drawing.Brushes]::Black,20,50);[System.Windows.Forms.Clipboard]::SetImage($b)`);
+  const s = await until(() => w.evaluate(() => S.shots[0])); await app.evaluate(({ shell }) => { shell.openExternal = shell.was; });
+  const r = await w.evaluate(i => run('readShot', i), s.id); if (r.error) throw new Error(r.error); const t = ps('Get-Clipboard'); if (!/Order 2048/.test(t)) throw new Error(t); await w.evaluate(() => { open(); go('shot'); }); await S(600); await shot('capture'); await w.evaluate(() => close()); await S(900); return s.size + ', read: ' + t;
+});
+await check('the microphone state', async () => 'microphone: ' + JSON.stringify(await w.evaluate(() => S.pc.mic ?? null)));
 // Tapu Edge, the real program, through the real pipe
 execFileSync('reg', ['add', 'HKCU\\Software\\TapuEdge', '/v', 'SlidesInIsland', '/t', 'REG_DWORD', '/d', '1', '/f']);   // off by default
 const heard = () => w.evaluate(() => { const n = document.querySelector('#level'); return { act: document.querySelector('#island').dataset.act, text: n.querySelector('b').textContent, mode }; });
@@ -37,7 +45,7 @@ await check('messages from other apps show in the island', async () => {
   await w.evaluate(() => tapu.do('setting', { key: 'appNotices', value: true })); await S(5000);
   const note = await w.evaluate(() => S.settings.appNotices ? '' : document.querySelector('#poptext').textContent); if (note) throw new Error(note);
   ps(`$null=[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];$x=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent('ToastText02');$t=$x.GetElementsByTagName('text');$null=$t.Item(0).AppendChild($x.CreateTextNode('Maya'));$null=$t.Item(1).AppendChild($x.CreateTextNode('Dinner at 7?'));[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($x))`);
-  const t = await until(() => w.evaluate(() => { const x = document.querySelector('#poptext').textContent; return x.includes('Dinner') ? x : ''; })); await shot('message'); return t;
+  const t = await until(() => w.evaluate(() => { const x = document.querySelector('#poptext').textContent; return x.includes('Dinner') ? x : ''; })); await shot('message'); if (!await w.evaluate(() => S.inbox.some(m => m.body.includes('Dinner')))) throw new Error('not in the list'); return t;
 }, false);
 await check('a click on the message opens its app', async () => {
   const count = () => Number(ps('@(Get-Process powershell).Count')), before = count();

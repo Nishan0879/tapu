@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const QR = require('qrcode');
 const { createPhoneServer, addresses } = require('./phone');
 const startHelper = require('./helper'), today = require('./today');
-const os = require('os'), startBridge = require('./bridge'), startUpdates = require('./update');
+const os = require('os'), startBridge = require('./bridge'), startUpdates = require('./update'), startCapture = require('./capture'), programs = require('./programs');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -20,7 +20,8 @@ let shownNotch = 0;
 
 let win, tray, mode = 'idle', hidden = false;
 let store = { notes: [], shelf: [], pins: [], align: 'center', pauseClip: false,
-  todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: !MAC, appNotices: false, screen: '' };   // on a Mac this needs a permission, so it starts off
+  todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: !MAC, appNotices: false, screen: '',
+  replies: [], shots: [], seenApps: [], mutedApps: [], focusMode: true, focusDays: {}, look: 'island', size: 'normal', hiddenTabs: [] };   // on a Mac this needs a permission, so it starts off
 let clips = [];            // unpinned history lives in memory only
 let helper = null, pc = { media: null, mediaOk: false, vol: null, mute: false, bright: null, error: '' }, art = { key: '', url: '' }, fullHidden = false;
 let updates = null, updateState = { version: app.getVersion(), next: '', busy: '', error: '' };
@@ -35,7 +36,7 @@ function load() {
   try { raw = fs.readFileSync(storeFile(), 'utf8'); } catch { return; }
   try { store = { ...store, ...JSON.parse(raw) }; }
   catch { fs.copyFileSync(storeFile(), storeFile() + '.damaged'); }
-  store.shelf = store.shelf.filter(f => fs.existsSync(f.path));
+  store.shelf = store.shelf.filter(f => fs.existsSync(f.path)); store.shots = store.shots.filter(f => fs.existsSync(f.path));
   clips = store.pins.map(p => ({ ...p, pinned: true }));
 }
 let saveTimer;
@@ -65,11 +66,12 @@ function monitors() {
   });
 }
 // ---------- window ----------
+const ZOOM = { small: .85, normal: 1, large: 1.2, huge: 1.4 }, zoom = () => ZOOM[store.size] || 1;
 function place() {
   if (!win || win.isDestroyed()) return;
   const d = islandDisplay(), b = d.bounds, n = store.align === 'center' && d.id === screen.getPrimaryDisplay().id ? notch() : 0;
   shownOn = d.id;
-  let [w, h] = SIZES[mode];
+  let [w, h] = SIZES[mode]; const z = n ? 1 : zoom(); w = Math.round(w * z); h = Math.round(h * z); if (win.webContents.getZoomFactor() !== z) win.webContents.setZoomFactor(z);
   if (n) { if (mode === 'idle') [w, h] = [340, n]; if (mode === 'pop') [w, h] = [340, n + 34]; if (mode === 'open') h += n; }
   if (n !== shownNotch) { shownNotch = n; push(); }
   const at = { left: .25, center: .5, right: .75 }[store.align] || .5;
@@ -89,6 +91,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
+  win.webContents.on('did-finish-load', () => place());
   win.once('ready-to-show', () => { place(); win.showInactive(); });
   win.on('blur', () => send('blur'));
 }
@@ -98,11 +101,18 @@ const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send
 
 // Close a hover-opened island when the pointer leaves it. A clicked (focused) island stays open.
 // The app of each of the last messages, for a click on the message. The window gets only a number, not the app.
-const messages = new Map(); let messageNo = 0;
-const keepMessage = app => {
-  if (typeof app !== 'string' || !app || app.length > 250 || /["',\/\x00-\x1f]/.test(app)) return 0;
-  messages.set(++messageNo, app); messages.delete(messageNo - 10); return messageNo;
-};
+const messages = new Map(); let messageNo = 0, inbox = [];   // the list of messages is never saved
+const remember = target => { messages.set(++messageNo, target); messages.delete(messageNo - 80); return messageNo; };
+const keepMessage = app => typeof app !== 'string' || !app || app.length > 250 || /["',\/\x00-\x1f]/.test(app) ? 0 : remember({ app });
+const quiet = () => store.focusMode && timer?.running && timer.focus && timer.phase !== 'break';
+function onToast(t) {
+  if (!store.appNotices) return;
+  const clean = (v, n) => String(v || '').replace(/[ \t]+/g, ' ').trim().slice(0, n), m = { id: id(), at: Date.now(), app: clean(t.app, 60) || 'Other', title: clean(t.title, 200), body: clean(t.body, 1000) };
+  if (!store.seenApps.includes(m.app)) { store.seenApps = [...store.seenApps, m.app].slice(-60); save(); }
+  if (store.mutedApps.includes(m.app)) return push();
+  m.open = keepMessage(t.open); m.unread = true; inbox = [m, ...inbox].slice(0, 50); push();
+  if (!quiet()) send('pop', { msg: m.open, who: 'msgs', text: [m.app, m.title, m.body].filter(Boolean).map(s => s.replace(/\s+/g, ' ').slice(0, 80)).join(': '), long: true });
+}
 let outside = 0;
 setInterval(() => {
   if (store.screen === 'mouse' && mode === 'idle' && win && !win.isDestroyed() && withMouse().id !== shownOn) place();
@@ -119,7 +129,8 @@ const state = () => ({
   mac: MAC, notch: shownNotch, shelf: store.shelf, phone: phoneInfo, outText, hotkey: 'Ctrl+Shift+Space',
   pc: { ...pc, monitors: undefined }, monitors: monitors(), art, timer, watch, todos: store.todos, reminders: store.reminders, zones: store.zones, apps: store.apps,
   events, calOn: !!store.cal, calError, weather, weatherError, city: store.city?.name || '', download, awake: awake !== null, update: updateState,
-  settings: { align: store.align, screen: store.screen || String(screen.getPrimaryDisplay().id), hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, appNotices: store.appNotices, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
+  replies: store.replies, shots: store.shots, inbox, seenApps: store.seenApps, mutedApps: store.mutedApps, focus: focusTime(), quiet: !!quiet(),
+  settings: { look: store.look, size: store.size, hiddenTabs: store.hiddenTabs, focusMode: store.focusMode, align: store.align, screen: store.screen || String(screen.getPrimaryDisplay().id), hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, appNotices: store.appNotices, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
 });
 const push = () => send('state', state());
 
@@ -135,6 +146,7 @@ function addClip(c) {
   clips = clips.filter(x => x.pinned || ++loose <= 30);
   push();
 }
+const shots = startCapture({ helper: () => helper, newId: () => id() });
 async function pollClipboard(first) {
   if (busy) return;
   busy = true;
@@ -150,7 +162,7 @@ async function pollClipboard(first) {
           if (store.copyNotice) send('pop', { who: 'clip', text: 'Copied ' + text.trim().replace(/\s+/g, ' ').slice(0, 60) });
         }
       }
-    } else if (Date.now() - lastImageAt > imageGap && await clipboard.has('image/png')) {
+    } else if (Date.now() - lastImageAt > (shots.waits() ? 500 : imageGap) && await clipboard.has('image/png')) {
       const t = Date.now();
       const item = (await clipboard.read()).find(i => i.types.includes('image/png'));
       if (item) {
@@ -158,7 +170,10 @@ async function pollClipboard(first) {
         const key = 'i' + sha(png);
         if (key !== last) {
           last = key;
-          if (!first && !store.pauseClip) {
+          if (!first && shots.waits()) {
+            try { store.shots = [shots.keep(png), ...store.shots].slice(0, 24); save(); push(); send('pop', { who: 'shot', text: 'Screenshot saved', show: true }); }
+            catch (e) { send('pop', { who: 'shot', text: 'The screenshot was not saved. ' + e.message, long: true }); }
+          } else if (!first && !store.pauseClip) {
             const img = nativeImage.createFromBuffer(png), s = img.getSize();
             addClip({ kind: 'image', key, png, size: `${s.width} × ${s.height}`, thumb: img.resize({ height: Math.min(120, s.height) }).toDataURL() });
             if (store.copyNotice) send('pop', { who: 'clip', text: `Copied an image, ${s.width} × ${s.height}` });
@@ -233,8 +248,10 @@ function startWindows() {
       if (m.log) return console.log('helper', m.log);
       if (MAC && m.media && m.media.key !== art.key) loadArt(m.media);
       if (m.note !== undefined && m.note !== pc.note) { pc.note = m.note; push(); }
-      if (m.toast) { if (store.appNotices) send('pop', { msg: keepMessage(m.toast.open), who: 'pc', text: [m.toast.app, m.toast.title, m.toast.body].filter(Boolean).map(t => String(t).replace(/\s+/g, ' ').slice(0, 80)).join(': '), long: true }); return; }
-      if ('toastError' in m) { store.appNotices = false; pc.note = m.toastError; save(); send('pop', { who: 'pc', text: m.toastError, long: true }); return push(); }
+      if (m.ready) { if (store.appNotices) helper?.send({ c: 'toasts', v: true }); return; }
+      if (m.ocr) return shots.answer(m.ocr);
+      if (m.toast) return onToast(m.toast);
+      if ('toastError' in m) { store.appNotices = false; pc.note = m.toastError; save(); send('pop', { who: 'msgs', text: m.toastError, long: true }); return push(); }
       if ('bright' in m) { pc.bright = m.bright; return push(); }
       if (m.monitors) { pc.monitors = m.monitors; return push(); }
       if (m.status) {
@@ -252,8 +269,9 @@ function startWindows() {
       }
       const old = pc.media, was = JSON.stringify([old?.key, old?.playing, pc.mediaOk, pc.error]);
       pc = { ...pc, media: m.media || null, mediaOk: m.mediaOk, error: '' };
+      const mic = typeof m.mic === 'boolean' ? m.mic : null, micNew = mic !== (pc.mic ?? null); pc.mic = mic;
       if (m.vol != null) { pc.vol = m.vol; pc.mute = m.mute; }
-      if (JSON.stringify([pc.media?.key, pc.media?.playing, pc.mediaOk, pc.error]) !== was) push(); else send('live', pc);
+      if (JSON.stringify([pc.media?.key, pc.media?.playing, pc.mediaOk, pc.error]) !== was || micNew) push(); else send('live', pc);
       if (pc.media?.playing && old && old.key !== pc.media.key) send('pop', { who: 'music', text: [pc.media.title, pc.media.artist].filter(Boolean).join(', ') });
       // a full-screen video on one monitor does not hide the island on the other
       const full = !!m.full && (!m.fullAt || process.platform !== 'win32' || screen.getDisplayNearestPoint(screen.screenToDipPoint({ x: m.fullAt[0] + 5, y: m.fullAt[1] + 5 })).id === shownOn);
@@ -274,13 +292,24 @@ async function loadArt({ key, art: from }) {
 }
 
 // ---------- timer, reminders, event alerts ----------
-const alert = (who, text) => {
+const alert = (who, text, msg = 0) => {
   if (fullHidden && !hidden) { fullHidden = false; win.showInactive(); }
-  send('pop', { who, text, alert: true });
+  send('pop', { who, text, msg, alert: true });
 };
 const told = new Set();
+let ticked = 0, focusSaved = 0;
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function focusTime() {
+  let week = 0; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); week += store.focusDays[dayKey(d)] || 0; }
+  return { today: store.focusDays[dayKey(Date.now())] || 0, week };
+}
 function tick() {
   const now = Date.now();
+  if (timer?.running && timer.focus && timer.phase !== 'break' && ticked) {
+    const k = dayKey(now); store.focusDays[k] = (store.focusDays[k] || 0) + Math.max(0, Math.min(2000, now - ticked));
+    if (now - focusSaved > 6e4) { focusSaved = now; for (const old of Object.keys(store.focusDays).slice(0, -30)) delete store.focusDays[old]; save(); }
+  }
+  ticked = now;
   if (timer?.running && timer.endsAt <= now) {
     if (timer.breaks) {
       const rest = timer.phase !== 'break', mins = rest ? 5 : timer.minutes;
@@ -297,6 +326,7 @@ function tick() {
   if (due.length) { store.reminders = store.reminders.filter(r => r.at > now); save(); push(); }
   for (const e of events) {
     const key = e.start + e.title;
+    if (!e.allDay && e.link && !told.has('now' + key) && e.start - now <= 6e4 && now - e.start < 5 * 6e4) { told.add('now' + key); told.add(key); alert('today', `${e.title} ${e.start > now ? 'starts now' : 'has started'}. Click to join.`, remember({ url: e.link })); }
     if (!e.allDay && !told.has(key) && e.start > now && e.start - now <= 10 * 6e4) {
       told.add(key); alert('today', `${e.title} in ${Math.max(1, Math.round((e.start - now) / 6e4))} min`);
     }
@@ -374,7 +404,14 @@ const MAC_PAGES = { 'network-wifi': 'com.apple.wifi-settings-extension', bluetoo
 const PAGES = ['network-wifi', 'bluetooth', 'display', 'nightlight', 'sound', 'batterysaver', 'windowsupdate'];
 
 // ---------- messages from the window ----------
-const clipById = i => clips.find(c => c.id === i), fileById = i => store.shelf.find(f => f.id === i);
+const clipById = i => clips.find(c => c.id === i), fileById = i => store.shelf.find(f => f.id === i) || store.shots.find(f => f.id === i);
+// Read the text in a picture and copy it
+async function textOf(file) {
+  const r = await shots.read(file); if (r.error) return r;
+  const t = r.text.trim(); if (!t) return { error: 'No text was found in this picture.' };
+  const c = { kind: 'text', text: t, key: 't' + sha(t) }; await copyClip(c); if (!store.pauseClip) addClip(c);
+  return { words: t.split(/\s+/).length };
+}
 const actions = {
   state,
   mode: m => { if (SIZES[m]) { mode = m; outside = 0; place(); } },
@@ -398,7 +435,7 @@ const actions = {
   closeApp: id => { if ((pcMore.apps || []).some(a => a.id === id)) { helper?.send({ c: 'closeApp', v: id }); pcAsked = 0; } },
   bright: v => { pc.bright = Math.round(+v); helper?.send({ c: 'bright', v: pc.bright }); },
   // timer, stopwatch, reminders, clocks
-  startTimer: ({ minutes, breaks }) => { minutes = Math.min(1440, Math.max(1, Math.round(+minutes) || 25)); timer = { minutes, breaks: !!breaks, phase: 'focus', total: minutes * 6e4, endsAt: Date.now() + minutes * 6e4, running: true }; push(); },
+  startTimer: ({ minutes, breaks, focus }) => { minutes = Math.min(1440, Math.max(1, Math.round(+minutes) || 25)); timer = { minutes, breaks: !!breaks, focus: !!focus, phase: 'focus', total: minutes * 6e4, endsAt: Date.now() + minutes * 6e4, running: true }; push(); },
   pauseTimer: () => { if (!timer) return; timer = timer.running ? { ...timer, running: false, left: Math.max(0, timer.endsAt - Date.now()) } : { ...timer, running: true, endsAt: Date.now() + timer.left }; push(); },
   stopTimer: () => { timer = null; push(); },
   watch: a => {
@@ -428,18 +465,48 @@ const actions = {
   dropApp: i => { store.apps = store.apps.filter(a => a.id !== i); save(); push(); },
   winPage: p => { if (PAGES.includes(p)) return shell.openExternal(MAC ? 'x-apple.systempreferences:' + MAC_PAGES[p] : 'ms-settings:' + p); },
   openMessage: n => {
-    const app = messages.get(n); if (!app || process.platform !== 'win32') return false;
-    messages.delete(n);
-    require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe'), ['shell:AppsFolder\\' + app], { stdio: 'ignore' }).on('error', () => { });
+    const to = messages.get(n); if (!to) return false;
+    inbox = inbox.map(m => m.open === n ? { ...m, unread: false } : m); push();
+    if (to.url) { shell.openExternal(to.url); return true; }
+    if (process.platform !== 'win32') return false;
+    require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe'), ['shell:AppsFolder\\' + to.app], { stdio: 'ignore' }).on('error', () => { });
     return true;
   },
+  readMessages: () => { if (inbox.some(m => m.unread)) { inbox = inbox.map(m => ({ ...m, unread: false })); push(); } },
+  dropMessage: i => { inbox = i === 'all' ? [] : inbox.filter(m => m.id !== i); push(); },
+  muteApp: ({ app, on }) => { app = String(app); store.mutedApps = store.mutedApps.filter(a => a !== app); if (on && store.seenApps.includes(app)) { store.mutedApps.push(app); inbox = inbox.filter(m => m.app !== app); } save(); push(); },
+  // quick replies
+  setReply: ({ id: i, text }) => { text = String(text).trim().slice(0, 5000); if (!text) return; const r = store.replies.find(r => r.id === i); if (r) r.text = text; else store.replies.unshift({ id: id(), text }); save(); push(); },
+  dropReply: i => { store.replies = store.replies.filter(r => r.id !== i); save(); push(); },
+  copyReply: async i => { const r = store.replies.find(r => r.id === i); if (r) await copyClip({ kind: 'text', text: r.text }); },
+  // screenshots
+  capture: () => shots.start(),
+  copyShot: async i => { const s = store.shots.find(s => s.id === i); if (!s) return; const png = fs.readFileSync(s.path); last = 'i' + sha(png); await copyClip({ kind: 'image', png }); },
+  readShot: async i => { const s = store.shots.find(s => s.id === i); return s ? textOf(s.path) : { error: 'This file is not here now.' }; },
+  readClip: async i => {
+    const c = clipById(i); if (c?.kind !== 'image') return { error: 'This copy is not here now.' };
+    const f = path.join(app.getPath('temp'), 'tapu-' + id() + '.png');
+    try { fs.writeFileSync(f, c.png); return await textOf(f); } finally { fs.rmSync(f, { force: true }); }
+  },
+  dropShot: i => { store.shots = store.shots.filter(s => s.id !== i); save(); push(); },
+  // search
+  programs: async () => { await programs.load(); return programs.names(); },
+  openProgram: n => { const p = programs.path(String(n)); return p ? shell.openPath(p) : ''; },
+  webSearch: q => shell.openExternal('https://www.google.com/search?q=' + encodeURIComponent(String(q).slice(0, 300))),
+  // voice and microphone
+  dictate: () => { win.focus(); helper?.send({ c: 'dictate' }); },
+  mic: () => { if (typeof pc.mic !== 'boolean') return; pc.mic = !pc.mic; helper?.send({ c: 'mic', v: pc.mic }); push(); },
+  join: start => { const e = events.find(e => e.link && e.start === start.at && e.title === start.title); if (e) shell.openExternal(e.link); },
+  hideTab: ({ tab, on }) => { tab = String(tab).slice(0, 12); if (tab === 'pc') return; store.hiddenTabs = store.hiddenTabs.filter(t => t !== tab); if (on) store.hiddenTabs.push(tab); save(); push(); },
   checkUpdate: () => updates.check(true), installUpdate: () => updates.install(),
   awake: () => { if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; } else awake = powerSaveBlocker.start('prevent-display-sleep'); push(); },
   setting: ({ key, value }) => {
     if (key === 'login') app.setLoginItemSettings({ openAtLogin: !!value });
     else if (key === 'align' && ['left', 'center', 'right'].includes(value)) { store.align = value; place(); }
     else if (key === 'screen' && (value === 'mouse' || screen.getAllDisplays().some(d => String(d.id) === value))) { store.screen = value; if (fullHidden) { fullHidden = false; if (!hidden) win.showInactive(); } place(); }
-    else if (['hideFull', 'copyNotice', 'downloadNotice', 'appNotices'].includes(key)) { store[key] = !!value; if (key === 'hideFull') spaces(); if (key === 'downloadNotice') watchDownloads(); if (key === 'appNotices') helper?.send({ c: 'toasts', v: !!value }); }
+    else if (key === 'look' && /^[a-z]{3,10}$/.test(value)) store.look = value;
+    else if (key === 'size' && ZOOM[value]) { store.size = value; place(); }
+    else if (['focusMode', 'hideFull', 'copyNotice', 'downloadNotice', 'appNotices'].includes(key)) { store[key] = !!value; if (key === 'hideFull') spaces(); if (key === 'downloadNotice') watchDownloads(); if (key === 'appNotices') helper?.send({ c: 'toasts', v: !!value }); }
     save(); push(); buildTray();
   },
   openLink: i => { const c = clipById(i), u = c?.kind === 'text' && /^https?:\/\/\S+$/i.test(c.text.trim()) && webUrl(c.text); if (u) return shell.openExternal(u); },
@@ -505,7 +572,6 @@ app.whenReady().then(async () => {
   globalShortcut.register(HOTKEY, toggle);
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { place(); push(); clearTimeout(monitorTimer); monitorTimer = setTimeout(() => helper?.send({ c: 'monitors' }), 3000); });
   startWindows(); watchDownloads();
-  if (store.appNotices && !MAC) helper?.send({ c: 'toasts', v: true });
   startBridge({ canShow: () => mode !== 'open' && !hidden && !fullHidden, onLevel: l => send('level', l), onOpen: toggle });
   let toldVersion = '';
   updates = startUpdates({ openPage: u => shell.openExternal(u), onChange: s => { updateState = s; push(); if (s.next && s.next !== toldVersion) { toldVersion = s.next; send('pop', { who: 'pc', text: `Tapu ${s.next} is ready to install` }); } } });

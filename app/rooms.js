@@ -1,6 +1,6 @@
 // Music, Today, Timer and PC. (Loaded before ui.js, which supplies el, btn, run, S and render.)
-const sub = { today: 'Calendar', timer: 'Timer', pc: 'Status' };
-let battery = null, lastStats = null, breaks = false, editing = '';
+const sub = { clip: 'Copied', msgs: 'New', today: 'Calendar', timer: 'Timer', pc: 'Status' };
+let battery = null, lastStats = null, breaks = false, focusOn = true, editing = '', shotId = '', query = '', chosen = 0, programs = [], replyId = '';
 const pick = (room, names, extra) => el('div', { className: 'row' }, el('div', { className: 'pick', role: 'group' }, ...names.map(n => {
   const b = btn(n, () => { sub[room] = n; editing = ''; message = ''; render(); }, ''); b.setAttribute('aria-pressed', sub[room] === n); return b;
 })), el('span', { className: 'grow' }), extra);
@@ -73,7 +73,85 @@ function brightRows() {
   return rows;
 }
 
+const span = ms => { const m = Math.round(ms / 6e4), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
+const ago = t => { const m = Math.floor((Date.now() - t) / 6e4); return m < 1 ? 'now' : m < 60 ? m + ' min' : hm(t); };
+const micButton = () => typeof S.pc.mic !== 'boolean' ? null : btn(S.pc.mic ? 'Microphone is off. Turn on' : 'Mute microphone', () => run('mic'), 'btn quiet' + (S.pc.mic ? ' warn' : ''));
+const popText = r => { message = r.error || `Copied ${r.words} ${r.words === 1 ? 'word' : 'words'}`; render(); };
+// Texts that the user sends often
+function replies() {
+  const cur = S.replies.find(r => r.id === replyId), t = el('textarea', { rows: 2, placeholder: 'A text you send often, for example an address or a price' });
+  t.dataset.keep = 'reply'; t.dataset.draft = 1; t.setAttribute('aria-label', 'Text of the reply'); if (cur) t.value = cur.text;
+  const save = async () => { const v = t.value; if (!v.trim()) return; t.value = ''; const i = replyId; replyId = ''; delete t.dataset.draft; await run('setReply', { id: i, text: v }); };
+  return [el('div', { className: 'row' }, t, btn(cur ? 'Save' : 'Add', save, 'btn')),
+    el('div', { className: 'list' }, ...S.replies.map(r => el('div', { className: 'clip' }, el('button', { type: 'button', className: 'main', title: r.text, textContent: r.text.replace(/\s+/g, ' ').slice(0, 200), onclick: async () => { await run('copyReply', r.id); close(); } }),
+      btn('Edit', () => { replyId = r.id; const n = room.querySelector('[data-keep=reply]'); if (n) delete n.dataset.draft; render(); room.querySelector('[data-keep=reply]').focus(); }), btn('Delete', () => { if (replyId === r.id) replyId = ''; run('dropReply', r.id); }))),
+      S.replies.length ? null : el('p', { className: 'hint', textContent: 'Add a text, then click it to copy it. Paste it in any app.' }))];
+}
+// Everything that Search can open
+function results(q) {
+  q = q.trim().toLowerCase(); if (!q) return [];
+  const words = q.split(/\s+/), flat = t => String(t || '').replace(/\s+/g, ' ').trim(), out = [];
+  const put = (kind, face, items, text, act, max = 4) => {
+    out.push(...items.map(i => [i, flat(text(i)).toLowerCase()]).filter(([, t]) => words.every(w => t.includes(w))).map(([i, t]) => ({ kind, face, text: flat(text(i)).slice(0, 160), act: () => act(i), rank: t.startsWith(q) ? 0 : t.includes(' ' + q) ? 1 : 2 })).sort((a, b) => a.rank - b.rank).slice(0, max));
+  };
+  const show = (k, s) => { if (s) sub[k] = s; go(k); };
+  put('App', 'pc', S.apps, a => a.name, async a => { const e = await run('openApp', a.id); if (!e) close(); });
+  put('App', 'pc', programs, n => n, async n => { const e = await run('openProgram', n); if (!e) close(); }, 5);
+  put('Reply', 'clip', S.replies, r => r.text, async r => { await run('copyReply', r.id); close(); });
+  put('Note', 'notes', S.notes, n => n.text, n => { noteId = n.id; show('notes'); });
+  put('Copied', 'clip', S.clips.filter(c => c.kind === 'text'), c => c.text, async c => { await run('copy', c.id); close(); });
+  put('File', 'shelf', S.shelf, f => f.name, f => { run('openFile', f.id); close(); });
+  put('Screenshot', 'shot', S.shots, f => f.name, f => { shotId = f.id; show('shot'); }, 2);
+  put('To-do', 'today', S.todos.filter(t => !t.done), t => t.text, () => show('today', 'To-do'));
+  put('Event', 'today', S.events, e => e.title, () => show('today', 'Calendar'), 3);
+  put('Message', 'msgs', S.inbox, m => [m.app, m.title, m.body].join(' '), () => show('msgs', 'New'));
+  put('Helper', 'pc', order, k => HELPERS[k].name, k => show(k), 2);
+  const seen = new Set();
+  return [...out.sort((a, b) => a.rank - b.rank).filter(r => !seen.has(r.kind + r.text.toLowerCase()) && seen.add(r.kind + r.text.toLowerCase())).slice(0, 30), { kind: 'Web', face: 'find', text: 'Search the web for "' + flat(query).slice(0, 80) + '"', act: () => { run('webSearch', query.trim()); close(); } }];
+}
+
 const moreRooms = {
+  find() {
+    const list = el('div', { className: 'list found', role: 'listbox' }); let hits = [];
+    const mark = () => { [...list.children].forEach((n, i) => n.setAttribute('aria-selected', i === chosen)); list.children[chosen]?.scrollIntoView({ block: 'nearest' }); };
+    const fill = () => {
+      hits = results(query); chosen = Math.max(0, Math.min(chosen, hits.length - 1));
+      list.replaceChildren(...(hits.length ? hits.map(h => { const b = el('button', { type: 'button', innerHTML: figure(h.face), onclick: h.act, tabIndex: -1 }); b.append(el('span', { className: 'grow last', textContent: h.text }), el('small', { textContent: h.kind })); b.setAttribute('role', 'option'); return b; }) : [el('p', { className: 'hint', textContent: 'Finds your apps, notes, copies, replies, files, tasks, events and messages.' })]));
+      if (hits.length) mark();
+    };
+    const q = el('input', { value: query, placeholder: 'Search everything in Tapu', oninput: e => { query = e.target.value; chosen = 0; fill(); }, onkeydown: e => {
+      const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d && hits.length) { e.preventDefault(); chosen = (chosen + d + hits.length) % hits.length; mark(); }
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); hits[chosen]?.act(); } } });
+    q.dataset.keep = 'find'; q.setAttribute('aria-label', 'Search everything in Tapu'); fill();
+    run('programs').then(p => { if (p.length !== programs.length) { programs = p; if (list.isConnected) fill(); } });
+    if (room.dataset.tab !== 'find') requestAnimationFrame(() => { const n = room.querySelector('[data-keep=find]'); if (n && tab === 'find') { n.focus(); if (!typedIn) n.select(); } typedIn = false; });
+    return [q, list];
+  },
+
+  msgs() {
+    const on = S.settings.appNotices, off = btn('Turn off', () => run('setting', { key: 'appNotices', value: false }));
+    if (!on) return [empty('See messages from your apps', S.pc.note && /notif|message/i.test(S.pc.note) ? S.pc.note : 'Tapu shows the notifications that Windows gets, for example from WhatsApp or Mail. They stay on this computer and are not saved.'), el('div', { className: 'row' }, btn('Turn on', () => run('setting', { key: 'appNotices', value: true }), 'btn'))];
+    if (sub.msgs === 'Apps') return [pick('msgs', ['New', 'Apps'], off),
+      el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: S.settings.focusMode, onchange: e => run('setting', { key: 'focusMode', value: e.target.checked }) }), 'Keep messages quiet while a focus timer runs'),
+      el('p', { style: 'margin:4px 0 -4px', textContent: 'Show messages from' }),
+      el('div', { className: 'list checks' }, ...S.seenApps.map(a => el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: !S.mutedApps.includes(a), onchange: e => run('muteApp', { app: a, on: !e.target.checked }) }), el('span', { className: 'last', textContent: a }))), S.seenApps.length ? null : el('p', { className: 'hint', textContent: 'Apps show here after their first message.' }))];
+    if (S.inbox.some(m => m.unread)) setTimeout(() => { if (mode === 'open' && tab === 'msgs') run('readMessages'); }, 1500);
+    return [pick('msgs', ['New', 'Apps'], S.inbox.length ? btn('Clear all', () => run('dropMessage', 'all')) : null),
+      S.inbox.length ? el('div', { className: 'list' }, ...S.inbox.map(m => el('div', { className: 'clip msg' + (m.unread ? ' unread' : '') },
+        el('button', { type: 'button', className: 'main', title: m.open ? 'Open ' + m.app : m.body, onclick: async () => { if (m.open && await run('openMessage', m.open)) close(); } }, el('b', { textContent: m.title || m.app }), el('span', { textContent: m.body.replace(/\s+/g, ' ') }), el('small', { textContent: m.app + ', ' + ago(m.at) })),
+        btn('Copy', () => run('copyText', m.body || m.title)), btn('Delete', () => run('dropMessage', m.id))))) : empty('No messages', 'New messages wait here until you close Tapu.')];
+  },
+
+  shot() {
+    const go1 = btn('Take a screenshot', async () => { message = ''; close(); setTimeout(async () => { const e = await run('capture'); if (e) popHere('shot', e); }, 420); }, 'btn');
+    if (!S.shots.length) return [empty('Capture a part of the screen', S.mac ? 'Select an area. Tapu keeps the picture here.' : 'Select an area. Tapu keeps the picture here and can copy the text in it.'), el('div', { className: 'row' }, go1)];
+    const cur = S.shots.find(s => s.id === shotId) || S.shots[0]; shotId = cur.id;
+    const big = el('button', { type: 'button', className: 'bigshot', title: 'Click to open. Drag out to use.', draggable: true, onclick: () => run('openFile', cur.id) }, el('img', { src: cur.icon, alt: cur.name }));
+    big.addEventListener('dragstart', e => { e.preventDefault(); tapu.drag(cur.id); });
+    return [el('div', { className: 'shots' }, big, el('div', { className: 'side' }, go1, el('div', { className: 'list strip' }, ...S.shots.map(s => { const b = el('button', { type: 'button', onclick: () => { shotId = s.id; message = ''; render(); }, title: s.name }, el('img', { src: s.icon, alt: s.name })); b.setAttribute('aria-current', s === cur); return b; })))),
+      el('div', { className: 'row' }, btn('Copy picture', async () => { await run('copyShot', cur.id); close(); }, 'btn quiet'), S.mac ? null : btn('Copy text', async e => { e.target.textContent = 'Reading'; popText(await run('readShot', cur.id)); }, 'btn quiet'), btn('Show folder', () => run('showFile', cur.id)), btn('Remove', () => { shotId = ''; run('dropShot', cur.id); }, 'link', { title: 'Take it off this list. The file stays in Pictures, Tapu.' }), el('span', { className: 'hint last grow', textContent: message || cur.size }))];
+  },
+
   music() {
     const p = S.pc, m = p.media;
     if (p.error) return [empty('Music is not available', p.error)];
@@ -106,16 +184,16 @@ const moreRooms = {
       const u = draft('cal', { placeholder: 'https://calendar.google.com/calendar/ical/...', type: 'password', autocomplete: 'off' });
       return [head, el('div', { className: 'empty wide' }, el('b', { textContent: 'Connect your calendar' }),
         el('p', { className: 'hint', textContent: 'On a computer, open Google Calendar, Settings, your calendar, "Integrate calendar". Copy "Secret address in iCal format" and paste it here. Tapu can only read the calendar. The link stays on this computer.' })),
-        S.calError ? el('p', { className: 'hint', textContent: S.calError }) : null, form(() => run('setCalendar', u.value), u, add('Connect'))].filter(Boolean);
+        S.calError ? el('p', { className: 'hint', textContent: S.calError }) : null, form(() => run('setCalendar', u.value), u, add('Connect')), micButton() && el('div', { className: 'row' }, micButton())].filter(Boolean);
     }
     let day = '';
     const rows = S.events.flatMap(e => {
       const d = dayName(Math.max(e.start, new Date().setHours(0, 0, 0, 0))), out = [];
       if (d !== day) { day = d; out.push(el('h3', { textContent: d })); }
-      out.push(el('div', { className: 'event' }, el('span', { className: 'num', textContent: e.allDay ? 'All day' : hm(e.start) }), el('span', { className: 'grow last', textContent: e.title, title: e.place }))); return out;
+      out.push(el('div', { className: 'event' }, el('span', { className: 'num', textContent: e.allDay ? 'All day' : hm(e.start) }), el('span', { className: 'grow last', textContent: e.title, title: e.place }), e.link ? btn('Join', () => { run('join', { at: e.start, title: e.title }); close(); }, 'btn join') : null)); return out;
     });
     return [head, el('div', { className: 'list' }, ...(rows.length ? rows : [el('p', { className: 'hint', textContent: S.calError ? '' : 'No events in the next 7 days.' })])),
-      el('div', { className: 'row' }, el('span', { className: 'hint grow last', textContent: S.calError }), btn('Refresh', () => run('refreshCalendar')), btn('Disconnect', () => run('dropCalendar')))];
+      el('div', { className: 'row' }, micButton(), el('span', { className: 'hint grow last', textContent: S.calError }), btn('Refresh', () => run('refreshCalendar')), btn('Disconnect', () => run('dropCalendar')))];
   },
 
   timer() {
@@ -144,21 +222,29 @@ const moreRooms = {
         el('div', { className: 'list clocks' }, ...S.zones.map(z => el('div', { className: 'zone' }, el('span', { textContent: z.name }), live('zone', el('b', { className: 'num' }), { zone: z.zone }), btn('Delete', () => run('dropZone', z.id)))))].filter(Boolean);
     }
     const t = S.timer;
-    if (t) return [head, live('timer', el('div', { className: 'big num' })), el('p', { className: 'hint', textContent: t.breaks ? (t.phase === 'break' ? 'Break' : `Focus, ${t.minutes} minutes`) : `${t.minutes} minute timer` }), el('div', { className: 'row' }, btn(t.running ? 'Pause' : 'Continue', () => run('pauseTimer'), 'btn'), btn('Stop', () => run('stopTimer'), 'btn quiet'))];
+    if (t) return [head, live('timer', el('div', { className: 'big num' })), el('p', { className: 'hint', textContent: t.breaks ? (t.phase === 'break' ? 'Break' : `Focus, ${t.minutes} minutes`) : `${t.minutes} minute ${t.focus ? 'focus' : 'timer'}` }), S.quiet && S.settings.appNotices ? el('p', { className: 'hint', textContent: 'Messages are quiet. They wait in Messages.' }) : null, el('div', { className: 'row' }, btn(t.running ? 'Pause' : 'Continue', () => run('pauseTimer'), 'btn'), btn('Stop', () => run('stopTimer'), 'btn quiet'))];
     const own = draft('mins', { type: 'number', min: 1, max: 1440, placeholder: 'Minutes', className: 'time' });
-    const start = minutes => run('startTimer', { minutes, breaks });
+    const start = minutes => run('startTimer', { minutes, breaks, focus: focusOn });
     return [head, el('div', { className: 'presets' }, ...[5, 15, 25, 50].map(n => el('button', { type: 'button', onclick: () => start(n) }, el('b', { textContent: n }), 'minutes'))),
-      form(() => { if (own.value) start(own.value); }, own, add('Start'), el('span', { className: 'grow' }), el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: breaks, onchange: e => { breaks = e.target.checked; } }), 'Repeat, with 5 minute breaks'))];
+      form(() => { if (own.value) start(own.value); }, own, add('Start'), el('span', { className: 'grow' }), el('label', { className: 'tick', title: 'Counts as focus time and keeps messages quiet' }, el('input', { type: 'checkbox', checked: focusOn, onchange: e => { focusOn = e.target.checked; } }), 'Focus'), el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: breaks, onchange: e => { breaks = e.target.checked; } }), 'Repeat, with breaks')),
+      el('p', { className: 'hint', textContent: S.focus.week < 6e4 ? 'Your focus time shows here.' : `Focus time: ${span(S.focus.today)} today, ${span(S.focus.week)} in 7 days` })];
   },
 
   pc() {
-    const head = pick('pc', ['Status', 'Apps', 'Settings']), p = S.pc;
+    const head = pick('pc', ['Status', 'Apps', 'Look', 'Settings']), p = S.pc;
     if (sub.pc === 'Apps') {
       const u = draft('site', { placeholder: 'Website, for example youtube.com' });
       return [head, form(async () => { const v = u.value; if (!v.trim()) return; u.value = ''; message = await run('addSite', v) ? '' : 'This is not a web address.'; render(); }, u, add('Add site')),
         el('div', { className: 'list files' }, ...S.apps.map(a => el('div', { className: 'cell' }, el('button', { type: 'button', className: 'file app', title: a.url || a.path, onclick: async () => { message = await run('openApp', a.id); if (message) render(); else close(); } },
           a.icon ? el('img', { src: a.icon, alt: '' }) : el('i', { className: 'letter', textContent: a.name[0].toUpperCase() }), el('span', { textContent: a.name })), btn('Remove', () => run('dropApp', a.id), 'link x')))),
         el('p', { className: 'hint', textContent: message || S.mac ? 'Drag an app from the Applications folder onto this page to add it.' : 'Drag an app or shortcut from the desktop onto this page to add it.' })];
+    }
+    if (sub.pc === 'Look') {
+      const s = S.settings, set = (key, value) => () => run('setting', { key, value });
+      return [head, el('div', { className: 'row' }, el('span', { className: 'fixed', textContent: 'Color' }), el('div', { className: 'looks' }, ...Object.keys(LOOKS).map(k => { const b = el('button', { type: 'button', className: 'look ' + k, title: k[0].toUpperCase() + k.slice(1), onclick: set('look', k), style: LOOKS[k] ? 'background:' + LOOKS[k] : '' }); b.setAttribute('aria-label', b.title + (k === 'island' ? ', a color for each helper' : '')); b.setAttribute('aria-pressed', s.look === k); return b; }))),
+        S.notch ? null : el('div', { className: 'row' }, el('span', { className: 'fixed', textContent: 'Size' }), el('div', { className: 'pick' }, ...['small', 'normal', 'large', 'huge'].map(v => { const b = btn(v[0].toUpperCase() + v.slice(1), set('size', v), ''); b.setAttribute('aria-pressed', s.size === v); return b; }))),
+        el('p', { style: 'margin:4px 0 -2px', textContent: 'Helpers that show' }),
+        el('div', { className: 'who' }, ...all.filter(k => k !== 'pc').map(k => { const on = !s.hiddenTabs.includes(k), b = el('button', { type: 'button', innerHTML: figure(k), onclick: () => run('hideTab', { tab: k, on }) }); b.append(HELPERS[k].name); b.setAttribute('aria-pressed', on); return b; }))].filter(Boolean);
     }
     if (sub.pc === 'Settings') {
       const s = S.settings, u = S.update, box = (label, on, act, off) => el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: on, disabled: !!off, onchange: act }), label);

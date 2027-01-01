@@ -15,6 +15,12 @@ const HELPERS = {
     `<path d="M21 20h7c-1 8 0 15 2 23H19c2-8 3-15 2-23z" fill="#a8703d"/><path d="M24 18C18 5 8 6 3 15c6-2 9-1 11 1-5 1-7 5-7 9 5-5 11-7 17-7zM24 18C30 5 40 6 45 15c-6-2-9-1-11 1 5 1 7 5 7 9-5-5-11-7-17-7z" fill="#7fb52e"/><circle cx="24" cy="21" r="10" fill="#b5d96b"/>${eyes(18.500, 29.500, 21)}` },
   timer: { name: 'Timer', color: '#63d2c6', art: // a turtle
     `<g fill="#2b9a8e"><ellipse cx="9" cy="39" rx="5" ry="4"/><ellipse cx="39" cy="39" rx="5" ry="4"/></g><path d="M5 37a19 21 0 0 1 38 0z" fill="#2b9a8e"/><path d="M17 17l7-4 7 4-2 6H19z" fill="#8fe6dc"/><path d="M10 27l6-5 2 5zM38 27l-6-5-2 5z" fill="#8fe6dc"/><ellipse cx="24" cy="34" rx="14" ry="10" fill="#63d2c6"/>${eyes(18, 30, 31)}` },
+  shot: { name: 'Capture', color: '#9db4ff', art: // a jellyfish
+    `<g fill="none" stroke="#6b84e0" stroke-width="3.400" stroke-linecap="round"><path d="M12 30c-3 4 2 7-1 13M20 32c-2 4 2 7 0 12M28 32c2 4-2 7 0 12M36 30c3 4-2 7 1 13"/></g><path d="M5 30C5 15 13 6 24 6s19 9 19 24c-3 3-6 3-9.500 0-3 3-6.500 3-9.500 0-3 3-6.500 3-9.500 0-3.500 3-6.500 3-9.500 0z" fill="#9db4ff"/><path d="M12 19c1-4 4-7 8-8" fill="none" stroke="#dfe6ff" stroke-width="3" stroke-linecap="round"/>${eyes(18, 30, 23)}` },
+  msgs: { name: 'Messages', color: '#e9cf93', art: // a bottle with a letter in it
+    `<path d="M19 2h10v6H19z" fill="#a8703d"/><path d="M19.500 7h9v8c6 2 9.500 6 9.500 12v11a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5V27c0-6 3.500-10 9.500-12z" fill="#8fd0c0"/><rect x="14" y="20" width="20" height="19" rx="3" fill="#fff3d1"/><path d="M18 34.500h12" stroke="#c9a654" stroke-width="2.200" stroke-linecap="round"/>${eyes(19, 29, 27)}` },
+  find: { name: 'Search', color: '#cfa8f5', art: // an octopus
+    `<g fill="none" stroke="#8c57c4" stroke-width="5" stroke-linecap="round"><path d="M12 31c-1 6-5 6-8 4M17 34c0 5-3 8-7 8M31 34c0 5 3 8 7 8M36 31c1 6 5 6 8 4M24 34v9"/></g><path d="M8 22C8 11 15 4 24 4s16 7 16 18c0 9-7 14-16 14S8 31 8 22z" fill="#cfa8f5"/><circle cx="16" cy="11.500" r="2" fill="#ecdcfd"/><circle cx="21.500" cy="8.500" r="1.400" fill="#ecdcfd"/>${eyes(18, 30, 22)}` },
   pc: { name: navigator.platform.startsWith('Mac') ? 'Mac' : 'PC', color: '#ffb27d', art: // a lighthouse
     `<path d="M2 10l13 3v4L2 20zM46 10l-13 3v4l13 3z" fill="#ffe2a8"/><path d="M15 8l9-6 9 6z" fill="#d96a26"/><path d="M16 9h16v9H16z" fill="#ffe9c2"/><path d="M14 18h20l4 26H10z" fill="#ffb27d"/><path d="M11.500 35h25l1.200 8.500H10.300z" fill="#d96a26"/>${eyes(18.500, 29.500, 26)}` }
 };
