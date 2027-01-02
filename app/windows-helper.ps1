@@ -115,17 +115,23 @@ try {
 function Bright {
   try { [int](Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightness -ErrorAction Stop | Select-Object -First 1).CurrentBrightness } catch { $null }
 }
+# PowerShell sees the cover only as an unnamed object without methods, so each method is called through its type.
+$null = [Windows.Storage.Streams.IRandomAccessStreamReference, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.IInputStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
 function SendArt($props, $key) {
   $url = ''
   try {
-    if ($props.Thumbnail) {
-      $s = Await ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-      $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($s)
+    $ref = $props.Thumbnail
+    if ($null -ne $ref) {
+      $op = [Windows.Storage.Streams.IRandomAccessStreamReference].GetMethod('OpenReadAsync').Invoke($ref, $null)
+      $s = Await $op ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+      $read = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [Type[]]@([Windows.Storage.Streams.IInputStream]))
+      $net = $read.Invoke($null, [object[]]@(, $s))
       $mem = New-Object System.IO.MemoryStream
       $net.CopyTo($mem); $net.Dispose()
       if ($mem.Length -gt 0 -and $mem.Length -lt 6000000) { $url = [Convert]::ToBase64String($mem.ToArray()) }
     }
-  } catch { }
+  } catch { Send @{ log = 'cover: ' + $_.Exception.Message } }
   Send @{ art = $url; key = $key }
 }
 $lastKey = ''; $artTries = 0; $session = $null

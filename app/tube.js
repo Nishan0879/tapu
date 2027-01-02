@@ -1,0 +1,45 @@
+// YouTube inside the Music page: the real YouTube website in a view of its own. It has no access to Orla, to files or to the browser of the user.
+const { WebContentsView, session } = require('electron');
+const TEST = process.env.ORLA_TEST_TUBE, BASE = TEST || 'https://www.youtube.com';
+const webUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x : null; } catch { return null; } };
+const inside = u => { const x = webUrl(u); if (!x) return false; if (TEST && x.origin === TEST) return true; return x.protocol === 'https:' && (/(^|\.)youtube\.com$/.test(x.hostname) || /^consent\.google\.[a-z.]{2,6}$/.test(x.hostname)) && !(x.pathname === '/redirect'); };
+module.exports = function startTube({ getWin, onChange, openOutside, onEscape }) {
+  let view = null, ses = null;
+  const off = { on: false, busy: false, back: false, title: '', error: '' }, state = { ...off };
+  const set = s => { const was = JSON.stringify(state); Object.assign(state, s); if (JSON.stringify(state) !== was) onChange(state); };
+  const out = u => { const x = webUrl(u); if (x) openOutside(x.href); };
+  function make() {
+    if (!ses) {
+      ses = session.fromPartition('persist:youtube');
+      ses.setPermissionRequestHandler((_, name, done) => done(false)); ses.setPermissionCheckHandler(() => false);
+      ses.on('will-download', e => e.preventDefault());
+    }
+    const v = view = new WebContentsView({ webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } }), c = v.webContents;
+    v.setBackgroundColor('#0f0f0f'); v.setBorderRadius(14); v.setVisible(false);
+    getWin().contentView.addChildView(v);
+    c.setWindowOpenHandler(({ url }) => { if (inside(url)) c.loadURL(url).catch(() => { }); else out(url); return { action: 'deny' }; });
+    const guard = e => { if (e.isMainFrame !== false && !inside(e.url)) { e.preventDefault(); out(e.url); } };
+    c.on('will-navigate', guard); c.on('will-redirect', guard);
+    const look = () => { if (view === v && !c.isDestroyed()) set({ back: c.navigationHistory.canGoBack(), title: c.getTitle().replace(/ - YouTube$/, '').slice(0, 200) }); };
+    c.on('did-navigate', look); c.on('did-navigate-in-page', look); c.on('page-title-updated', look);
+    c.on('dom-ready', () => { if (view === v) { c.setZoomFactor(.8 * getWin().webContents.getZoomFactor()); set({ busy: false }); } });
+    c.on('did-fail-load', (_, code, why, url, main) => { if (main && code !== -3 && view === v) set({ busy: false, error: 'YouTube did not open. Check your internet connection.' }); });
+    c.on('render-process-gone', () => { if (view === v) { stop(); } });
+    c.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'Escape') { e.preventDefault(); onEscape(); } });
+    return v;
+  }
+  function stop() { const v = view; view = null; if (v) { try { getWin()?.contentView.removeChildView(v); } catch { } try { v.webContents.close(); } catch { } } set(off); }
+  return {
+    state, stop,
+    search(q) { const v = view || make(); set({ on: true, busy: true, error: '' }); v.webContents.loadURL(BASE + '/results?search_query=' + encodeURIComponent(q)).catch(() => { }); },
+    back() { const h = view?.webContents.navigationHistory; if (h?.canGoBack()) { set({ error: '' }); h.goBack(); } },
+    outside() { const u = view?.webContents.getURL(); stop(); if (u) out(u); },
+    // r: the place in the island in CSS pixels, or null to hide the page. The sound continues.
+    rect(r) {
+      if (!view) return; const ok = r && [r.x, r.y, r.width, r.height].every(Number.isFinite) && r.width > 50 && r.height > 50;
+      if (ok) { const z = getWin().webContents.getZoomFactor(), m = n => Math.round(n * z); view.setBounds({ x: m(r.x), y: m(r.y), width: m(r.width), height: m(r.height) }); view.webContents.setZoomFactor(.8 * z); }
+      view.setVisible(!!ok);
+    }
+  };
+};
+module.exports.inside = inside;
