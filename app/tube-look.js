@@ -1,5 +1,5 @@
 // The look of Orla for the YouTube page: only the results, the video and its title. Advertisements stay.
-module.exports = ({ bg = '#f4a5cf', ink = '13 20 32' } = {}) => `
+module.exports = ({ bg = '#f3ead9', ink = '13 20 32' } = {}) => `
 html,body,ytd-app,#content.ytd-app,#page-manager,ytd-search,ytd-browse,ytd-watch-flexy{background:${bg}!important;--yt-spec-base-background:${bg};--yt-spec-raised-background:${bg};--yt-spec-text-primary:rgb(${ink});--yt-spec-text-secondary:rgb(${ink} / .74);--yt-spec-icon-inactive:rgb(${ink});--yt-spec-badge-chip-background:rgb(${ink} / .1);--yt-spec-10-percent-layer:rgb(${ink} / .14);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif!important}
 body *{font-family:inherit}
 #masthead-container,ytd-masthead,#guide,tp-yt-app-drawer,ytd-mini-guide-renderer,#header.ytd-search,ytd-search-header-renderer,ytd-feed-filter-chip-bar-renderer,ytd-popup-container tp-yt-iron-overlay-backdrop{display:none!important}
