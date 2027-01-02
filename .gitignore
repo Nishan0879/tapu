@@ -4,3 +4,4 @@ edge/version.h
 edge/app.res
 edge/*.exe
 edge/*.pdb
+edge/mac/OrlaEdge.app
