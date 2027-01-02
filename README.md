@@ -14,7 +14,7 @@
 | Notes | Notes that save while you type |
 | Phone | Scan a QR code to move text and files over your own Wi-Fi |
 | Shelf | Drop files on the island, drag them out into another app |
-| Music | Play, pause, skip, seek and volume. Search YouTube or Spotify |
+| Music | Play, pause, skip, seek and volume. Search and watch YouTube inside Orla. Search Spotify in its app |
 | Today | Calendar (iCal link), to-do list and weather |
 | Timer | Focus timer, stopwatch, reminders and world clocks |
 | Capture | Take a screenshot, keep it, and copy the text in it |
