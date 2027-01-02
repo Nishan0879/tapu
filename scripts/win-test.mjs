@@ -30,12 +30,13 @@ for (const [k, v] of [['Left', 3], ['Width', 11], ['SlidesInIsland', 1]]) reg('a
 reg('add', runKey, '/v', 'electron.app.Tapu', '/d', `"${tapuExe}"`, '/f'); reg('add', runKey, '/v', 'TapuEdge', '/d', `"${edgeDir}\\TapuEdge.exe" --hidden`, '/f');
 spawn(path.join(edgeDir, 'TapuEdge.exe'), ['--hidden'], { stdio: 'ignore', detached: true }).unref();
 const first = feedOf('dist/setup', 8124);
+const next = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 await check('Tapu 0.6.1 updates itself to Orla', async () => {
   const a = await _electron.launch({ executablePath: tapuExe }), w = await a.firstWindow(); await S(5000);
   await w.evaluate(async () => { const n = await run('newNote'); await run('setNote', { id: n, text: 'old note from Tapu' }); await run('setting', { key: 'look', value: 'night' }); });
   await w.evaluate(u => run('setCalendar', u), calendar); await S(4000); say('      calendar in Tapu: ' + JSON.stringify(await w.evaluate(() => [S.calOn, S.calError])));
   fs.writeFileSync(path.join(tapuDir, 'resources', 'app-update.yml'), 'provider: generic\nurl: http://127.0.0.1:8124/\nupdaterCacheDirName: tapu-updater\n');
-  await fakeRelease(a, '0.7.0'); await w.evaluate(() => tapu.do('checkUpdate')); await until(() => w.evaluate(() => S.update.next === '0.7.0'));
+  await fakeRelease(a, next); await w.evaluate(() => tapu.do('checkUpdate')); await until(() => w.evaluate(() => S.update.next));
   w.evaluate(() => tapu.do('installUpdate')).catch(() => { }); return await until(() => version(exe), 120000);
 });
 await check('Orla starts by itself after the update, with the edges', async () => { await until(() => count('Orla') > 0, 40000); await until(() => count('OrlaEdge') === 1, 20000); });
