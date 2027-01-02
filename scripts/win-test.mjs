@@ -104,13 +104,8 @@ await check('a click on the message opens its app', async () => {
 await check('no errors in the window', () => { if (errs.length) throw new Error(errs.join(' | ')); });
 const tubeView = code => app.evaluate(async ({ BrowserWindow }, code) => { const b = BrowserWindow.getAllWindows()[0], v = b.contentView.children.find(c => c.webContents && c.webContents !== b.webContents); return v && { url: v.webContents.getURL(), shown: v.getVisible(), got: code ? await v.webContents.executeJavaScript(code, true).catch(e => 'error ' + e.message) : null }; }, code);
 const desk = n => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object System.Drawing.Bitmap $b.Width,$b.Height;[System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size);$i.Save('${path.resolve(out)}\\${n}.png')`);
-await check('Music: a Spotify search opens Spotify', async () => {
-  await app.evaluate(({ shell }) => { globalThis.URLS = []; globalThis.realOpen = shell.openExternal; shell.openExternal = async u => { URLS.push(u); }; });
-  await w.evaluate(() => { open(); go('music'); }); await S(700); await w.getByLabel('Search a song, artist or video').fill('a & b'); await w.getByRole('button', { name: 'Spotify', exact: true }).click(); await S(500);
-  const u = await app.evaluate(({ shell }) => { shell.openExternal = realOpen; return URLS; }); if (!['spotify:search:a%20%26%20b', 'https://open.spotify.com/search/a%20%26%20b'].includes(u[0])) throw new Error(JSON.stringify(u)); return u[0];
-});
 await check('Music: YouTube opens in Orla with results', async () => {
-  await w.evaluate(() => { open(); run('focus'); go('music'); }); await S(700); await w.getByLabel('Search a song, artist or video').fill('blender open movie big buck bunny'); await w.getByRole('button', { name: 'YouTube', exact: true }).click();
+  await w.evaluate(() => { open(); run('focus'); go('music'); }); await S(700); await w.getByLabel('Search YouTube').fill('blender open movie big buck bunny'); await w.getByRole('button', { name: 'Search', exact: true }).click();
   const r = await until(async () => { const v = await tubeView(`document.querySelectorAll('a[href*="/watch?v="]').length`); return v?.shown && v.got > 3 && v; }, 40000).catch(async () => { try { desk('youtube-results'); } catch { } throw new Error(JSON.stringify([await tubeView('location.href + document.body.innerText.slice(0,300)'), await w.evaluate(() => S.tube)])); });
   await until(() => w.evaluate(() => !S.tube.busy)); await S(2000); desk('youtube-results'); const look = (await tubeView(`getComputedStyle(document.body).backgroundColor + ' ' + (document.querySelector('#masthead-container')?.offsetHeight || 0)`)).got; if (!/ 0$/.test(look) || /255, 255, 255|15, 15, 15/.test(look)) throw new Error('look: ' + look); return r.got + ' links, ' + look;
 });

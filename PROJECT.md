@@ -19,7 +19,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - 2027-01-02 YouTube opens inside Orla as the real website, in a separate view with no access to Orla or to files. No account or key is necessary. Advertisements stay.
 - 2027-01-02 The YouTube page gets the look of Orla through a style sheet (`app/tube-look.js`). Advertisements are never hidden. If YouTube changes its page, parts of its own look can come back, but it still works.
 - 2027-01-02 No Google sign-in in the YouTube page. Google blocks it in embedded browsers, and we do not go around that.
-- 2027-01-02 Spotify opens in its own app. Its web player needs a protected-content module that Electron does not have.
+- 2027-01-02 No Spotify search: Nishan removed it. Spotify cannot play inside Orla, because its web player needs a protected-content module. The play, pause and skip buttons still work with the Spotify app.
 
 ## Done checks
 - [x] DC1: When I install Orla on a clean computer, then the island opens and there is one tray icon.
@@ -32,7 +32,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - [x] DC8: When the old app started with Windows, then Orla starts with Windows, and only Orla.
 - [x] DC9: When I run the installer two times, then nothing is lost.
 - [x] DC10: When I uninstall Orla, then the program and its start entry are gone.
-- [x] DC11: When I type a song on the Music page and press Enter, then YouTube shows the results inside Orla, or Spotify opens. Special characters and Nepali letters work.
+- [x] DC11: When I type a song on the Music page and press Enter, then YouTube shows the results inside Orla. Special characters and Nepali letters work.
 - [ ] DC12: When I click a video, then it plays in Orla, and the sound continues when the island closes. Stop ends it. (Not run with real YouTube: it blocks test computers in a data center.)
 - [x] DC13: When a song with a cover picture plays, then the cover shows.
 
@@ -43,7 +43,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - Go back: uninstall Orla and install Tapu 0.6.1. The old `%APPDATA%\Tapu` is still there.
 
 ## Status
-Last public version: Orla 0.7.2. In work, after the public 0.7.2: Orla 0.7.4 for Windows and Mac.
+Last public version: Orla 0.7.2. In work, after the public 0.7.2: Orla 0.7.5 for Windows and Mac.
 Test results: branches `windows` (41 passed) and `mac` (33 passed on each of 2 Macs), 2027-01-02.
 Not run: a real touchpad or trackpad (DC5), the ` key on a computer without a touchpad (DC7), the Accessibility question on a Mac (the test Mac allows it already).
 On a Mac, the saved calendar link cannot be taken over, and "Open at login" must be set again.
