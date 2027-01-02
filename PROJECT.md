@@ -17,6 +17,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - 2027-01-02 The microphone button moved from Today to PC, Status. Reason: it does not belong in the calendar.
 - 2027-01-02 The installer removes Tapu Edge after it copies its settings.
 - 2027-01-02 YouTube opens inside Orla as the real website, in a separate view with no access to Orla or to files. No account or key is necessary. Advertisements stay.
+- 2027-01-02 No Google sign-in in the YouTube page. Google blocks it in embedded browsers, and we do not go around that.
 - 2027-01-02 Spotify opens in its own app. Its web player needs a protected-content module that Electron does not have.
 
 ## Done checks
