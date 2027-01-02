@@ -102,6 +102,12 @@ await check('a click on the message opens its app', async () => {
   await until(() => count() > before, 20000); await w.mouse.move(500, 390); return 'PowerShell opened';
 }, false);
 await check('no errors in the window', () => { if (errs.length) throw new Error(errs.join(' | ')); });
+await check('Music: search on YouTube and Spotify', async () => {
+  await app.evaluate(({ shell }) => { globalThis.URLS = []; globalThis.realOpen = shell.openExternal; shell.openExternal = async u => { URLS.push(u); }; });
+  for (const on of ['YouTube', 'Spotify']) { await w.evaluate(() => { open(); go('music'); }); await S(700); await w.getByLabel('Search a song, artist or video').fill('a & b'); await w.getByRole('button', { name: on, exact: true }).click(); await S(500); }
+  const u = await app.evaluate(({ shell }) => { shell.openExternal = realOpen; return URLS; });
+  if (u[0] !== 'https://www.youtube.com/results?search_query=a%20%26%20b' || !['spotify:search:a%20%26%20b', 'https://open.spotify.com/search/a%20%26%20b'].includes(u[1])) throw new Error(JSON.stringify(u)); return u[1];
+});
 // update from a local copy of the release page
 const feed = feedOf('feed', 8123);
 await check('the update button installs the new version', async () => {

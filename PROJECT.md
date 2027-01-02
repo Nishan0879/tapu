@@ -16,6 +16,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - 2027-01-02 The touchpad part stays a small separate program (`edge/`). Orla starts and stops it.
 - 2027-01-02 The microphone button moved from Today to PC, Status. Reason: it does not belong in the calendar.
 - 2027-01-02 The installer removes Tapu Edge after it copies its settings.
+- 2027-01-02 The song search opens YouTube or Spotify. Results do not show inside Orla, because that needs an account and a key for each service.
 
 ## Done checks
 - [x] DC1: When I install Orla on a clean computer, then the island opens and there is one tray icon.
@@ -28,6 +29,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - [x] DC8: When the old app started with Windows, then Orla starts with Windows, and only Orla.
 - [x] DC9: When I run the installer two times, then nothing is lost.
 - [x] DC10: When I uninstall Orla, then the program and its start entry are gone.
+- [x] DC11: When I type a song on the Music page and press Enter, then YouTube or Spotify opens with the results. Special characters and Nepali letters work. If Spotify is not installed, the website opens.
 
 ## How to run, test, back up and restore
 - Run: `npm install`, `npm start`. Touchpad part: `pip install ziglang`, `npm run edge`. Installer: `npm run setup:win`.
@@ -36,7 +38,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - Go back: uninstall Orla and install Tapu 0.6.1. The old `%APPDATA%\Tapu` is still there.
 
 ## Status
-Last public version: Tapu 0.6.1 and Tapu Edge 0.4.0. Ready to publish after Nishan says yes: Orla 0.7.1 for Windows and Mac.
+Last public version: Tapu 0.6.1 and Tapu Edge 0.4.0. Ready to publish after Nishan says yes: Orla 0.7.2 for Windows and Mac.
 Test results: branches `windows` (41 passed) and `mac` (33 passed on each of 2 Macs), 2027-01-02.
 Not run: a real touchpad or trackpad (DC5), the ` key on a computer without a touchpad (DC7), the Accessibility question on a Mac (the test Mac allows it already).
 On a Mac, the saved calendar link cannot be taken over, and "Open at login" must be set again.
