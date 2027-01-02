@@ -55,7 +55,7 @@ let closing = '', closingAt = 0;
 function status() {
   const s = lastStats; if (!s) return [];
   const fact = (name, text) => el('div', { className: 'meter fact' }, el('span', { textContent: name }), el('span', { className: 'num', textContent: text }));
-  const left = el('div', { className: 'meters' }, ...meters(), fact('Internet', s.speed ? `${speed(s.speed.down)} down, ${speed(s.speed.up)} up` : 'Measuring'), fact(S.mac ? 'Mac is on' : 'PC is on', onFor(s.up)));
+  const left = el('div', { className: 'meters' }, ...meters(), fact('Internet', s.speed ? `${speed(s.speed.down)} down, ${speed(s.speed.up)} up` : 'Measuring'), fact('Restarted', onFor(s.up) + ' ago'));
   return [left, el('div', { className: 'heavy' }, el('b', { textContent: 'Largest open apps' }), ...(s.apps.length ? s.apps.map(a => {
     const sure = closing === a.id && Date.now() - closingAt < 4000;
     return el('div', { className: 'app' }, el('span', { className: 'grow last', textContent: a.name, title: a.name }), el('span', { className: 'num', textContent: a.mem < 1e9 ? Math.round(a.mem / 1e6) + ' MB' : (a.mem / 1e9).toFixed(1) + ' GB' }),

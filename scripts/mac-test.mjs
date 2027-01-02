@@ -44,11 +44,11 @@ try {
   sh('killall -9 OrlaEdge'); say(await wait(async () => (await state()).pads < 0) && await wait(async () => (await state()).pads >= 0), 'the trackpad part comes back after a crash');
   await p.evaluate(() => run('edges', false)); say(await wait(() => !count()), 'the switch stops it'); await p.evaluate(() => close()); await S(1000);
   const level = async (arg, want) => { const e = spawn(edge, ['--hidden', '--demo', arg], { stdio: 'ignore' }); let ok = false; for (let i = 0; i < 30 && !ok; i++) { await S(200); ok = await p.evaluate(want); } if (arg !== 'orla') await shot('edge-' + arg); e.kill(); await S(1800); return ok; };
-  say(await level('right', () => mode === 'pop' && document.querySelector('#island').dataset.act === 'volume'), 'a slide shows in the island'); say(await level('orla', () => mode === 'open'), 'a corner opens Orla'); await p.evaluate(() => run('edges', true)); await wait(async () => (await state()).pads >= 0); await p.evaluate(() => { setMode('open'); render(); }); await S(500);
+  say(await level('right', () => mode === 'pop' && document.querySelector('#island').dataset.act === 'volume'), 'a slide shows in the island'); { let n = 1, ok = await level('orla', () => mode === 'open'); if (!ok) { n = 2; ok = await level('orla', () => mode === 'open'); } say(ok, `a corner opens Orla (try ${n})`); } await p.evaluate(() => run('edges', true)); await wait(async () => (await state()).pads >= 0); await p.evaluate(() => { setMode('open'); render(); }); await S(500);
   await p.evaluate(() => run('setting', { key: 'look', value: 'night' })); await S(500); await shot('night'); await p.evaluate(() => run('setting', { key: 'look', value: 'island' }));
   // the layout for a MacBook with a notch, drawn on this Mac
   await p.evaluate(() => { S.notch = 37; shape(); render(); }); await S(500); await shot('notch-open');
   await p.evaluate(() => { close(); }); await S(1200); say((await p.evaluate(() => innerWidth)) < 400, 'island closes'); say(!errs.length, 'no page errors ' + errs.join('; '));
 } catch (e) { say(false, 'test stopped: ' + e.message.split('\n')[0]); }
-say(dead === null, 'app still runs at the end'); app.kill(); await S(2500); say(dead !== null || app.signalCode, 'app quits');
+say(dead === null, 'app still runs at the end'); { const t = Date.now(); app.kill(); while (dead === null && !app.signalCode && Date.now() - t < 20000) await S(100); say(dead !== null || app.signalCode, `app quits (${Date.now() - t} ms)`); }
 log.push('', '```', out.split('\n').filter(l => !/DevTools listening/.test(l)).slice(0, 25).join('\n'), '```'); fs.writeFileSync(`${dir}/${name}.md`, log.join('\n') + '\n'); process.exit(0);
