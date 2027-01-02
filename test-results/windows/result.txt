@@ -1,25 +1,48 @@
 Windows 10.0.26100
-PASS  the installer works  (0.6.0.0)
-PASS  an old "Start with Windows" entry moves to the installed copy
+PASS  clean computer: the installer works  (0.7.5.0, Orla)
+PASS  clean computer: Orla opens, and the edges start with it  ({"can":true,"on":true,"pads":0,"edges":[2,1,4,3],"key":1,"allowed":true})
+PASS  the edges stop when Orla closes
+PASS  clean computer: uninstall  (nothing left)
+PASS  the old programs install  (0.6.1.0, Tapu, Tapu Edge)
+      calendar in Tapu: [true,""]
+PASS  Tapu 0.6.1 updates itself to Orla  (0.7.5.0)
+PASS  Orla starts by itself after the update, with the edges
+PASS  the old programs are gone  (Orla)
+PASS  the Start menu has only Orla
+PASS  only Orla starts with Windows
+PASS  the edge settings of Tapu Edge stay
+PASS  the edges stop when Orla is closed by Windows
+PASS  the installer can run again
+PASS  the notes and the look of Tapu stay  ([["old note from Tapu"],"night"])
+PASS  the saved calendar link still opens  ([true,"",0])
+PASS  Settings shows "Start with Windows" as on
+PASS  the old Tapu notes are still on the disk
+PASS  the page PC, Edges  ({"can":true,"on":true,"pads":0,"edges":[3,1,4,3],"key":1,"allowed":true})
+PASS  "Change the edges" opens the window, and there is still one copy
+PASS  the edges turn off and on, and come back after a crash
 PASS  Ask Claude is gone
-PASS  a copy from another program shows in Tapu
+PASS  a copy from another program shows in Orla
 PASS  a fast click opens the first helper
 PASS  the Windows helper script answers  ({"media":null,"mediaOk":true,"vol":null,"mute":false,"bright":null,"error":"","monitors":[{"y":0,"bright":-1,"x":0}],"mic":null})
 PASS  the PC page: monitors  ([["Monitor",true,null]])
-PASS  Windows and Tapu agree on the place of each monitor
-PASS  the PC page: open apps and internet speed  ([{"down":108.60033726812816,"up":839.123102866779},[{"id":"WindowsTerminal","name":"Windows Terminal Host","mem":19587072},{"id":"charmap","name":"Character Map","mem":3497984}]])
+PASS  Windows and Orla agree on the place of each monitor
+PASS  the PC page: open apps and internet speed  ([{"down":364.00328873607896,"up":3486.8824276851783},[{"id":"WindowsTerminal","name":"Windows Terminal Host","mem":19824640},{"id":"charmap","name":"Character Map","mem":3461120}]])
 PASS  the PC page: close an app
 PASS  search finds the programs of Windows  (153, for example 7-Zip File Manager, Administrative Tools, Anaconda PowerShell Prompt, Anaconda Prompt)
 PASS  a screenshot is kept, and its text is copied  (700 × 200, read: Order 2048 is ready)
 PASS  the microphone state  (microphone: null)
-PASS  Tapu Edge: a slide on the top edge shows in the island  ({"act":"tabs","text":"Next tab","mode":"pop"})
-PASS  Tapu Edge: a slide on the left edge shows in the island  ({"act":"brightness","text":"80","mode":"pop"})
-PASS  Tapu Edge: a slide on the bottom edge shows in the island  ({"act":"media","text":"10:58","mode":"pop"})
-PASS  Tapu Edge: a slide on the right edge shows in the island  ({"act":"volume","text":"No sound device","mode":"pop"})
+PASS  a slide on the top edge shows in the island  ({"act":"tabs","text":"Next tab","mode":"pop"})
+PASS  a slide on the left edge shows in the island  ({"act":"media","text":"10:10","mode":"pop"})
+PASS  a slide on the bottom edge shows in the island  ({"act":"media","text":"10:58","mode":"pop"})
+PASS  a slide on the right edge shows in the island  ({"act":"volume","text":"No sound device","mode":"pop"})
 PASS  messages from other apps show in the island  (Windows PowerShell 5.1: Maya: Dinner at 7?)
 PASS  a click on the message opens its app  (PowerShell opened)
 PASS  no errors in the window
+PASS  Music: YouTube opens in Orla with results  (14 links, rgb(245, 163, 207) 0)
+NOT POSSIBLE HERE  YouTube plays a video in Orla: 0 0 https://www.youtube.com/watch?v=aqz-KE-bpKQ | 
+NOT POSSIBLE HERE  the sound continues when the island closes, and the controls see it: [{"url":"https://www.youtube.com/watch?v=aqz-KE-bpKQ","shown":false,"got":0},{"url":"https://www.youtube.com/watch?v=aqz-KE-bpKQ","shown":false,"got":0}]
+PASS  Stop closes YouTube
 PASS  the update button installs the new version  (0.9.9.0)
-PASS  Tapu starts again after the update
+PASS  Orla and the edges start again after the update
 PASS  uninstall removes the program
 All necessary checks pass
