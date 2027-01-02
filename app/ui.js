@@ -207,7 +207,8 @@ function tubeSize() {
 }
 function tubePlace(wait = 30) {
   clearTimeout(tubeTimer);
-  if (!tubeOn() || S.tube.error || mode !== 'open' || !$('#alert').hidden) { if (tubeShown) { tubeShown = false; run('tubeRect', null); } return; }
+  if (tubeOn()) run('tubeLook', { bg: room.style.getPropertyValue('--room'), ink: getComputedStyle(document.body).getPropertyValue('--i').trim() });
+  if (!tubeOn() || S.tube.error || S.tube.busy || mode !== 'open' || !$('#alert').hidden) { if (tubeShown) { tubeShown = false; run('tubeRect', null); } return; }
   tubeTimer = setTimeout(() => {
     const n = room.querySelector('.screen'); if (!n || mode !== 'open' || !tubeOn()) return;
     const r = n.getBoundingClientRect(), h = parseFloat(document.body.style.getPropertyValue('--tall')); if (island.getBoundingClientRect().height < h - 2) return tubePlace(60);

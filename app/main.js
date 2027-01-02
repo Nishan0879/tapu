@@ -496,7 +496,7 @@ const actions = {
   // search
   programs: async () => { await programs.load(); return programs.names(); },
   openProgram: n => { const p = programs.path(String(n)); return p ? shell.openPath(p) : ''; },
-  tube: what => { if (['back', 'outside', 'stop'].includes(what)) tube[what](); }, tubeRect: r => tube.rect(r),
+  tube: what => { if (['back', 'outside', 'stop'].includes(what)) tube[what](); }, tubeRect: r => tube.rect(r), tubeLook: l => tube.look(l),
   tall: on => { const was = tall; tall = !!on; if (was !== tall && mode === 'open') place(); const d = islandDisplay(); return tallHeight(d, win.webContents.getZoomFactor()); },
   // YouTube opens inside Orla. The Spotify app opens if it is installed. If not, the website opens.
   songSearch: ({ q, on }) => {
