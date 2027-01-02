@@ -579,7 +579,7 @@ function toggle() {
 
 app.on('second-instance', () => { if (win) toggle(); });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { if (win) { try { saveNow(); } catch { } } if (phone) phone.close(); helper?.close(); });
+app.on('before-quit', () => { setTimeout(() => app.exit(0), 4000); if (win) { try { saveNow(); } catch { } } if (phone) phone.close(); helper?.close(); });
 app.whenReady().then(async () => {
   if (MAC) { app.dock?.hide(); Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }])); }   // the Edit menu makes Cmd+C and Cmd+V work
   load();
