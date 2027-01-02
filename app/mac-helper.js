@@ -19,7 +19,7 @@ while (true) {
   let media = null, note = '';
   for (const p of PLAYERS) {
     try { const m = read(p); if (m && m.title && (!media || (m.playing && !media.playing))) media = m; }
-    catch (e) { if (e.errorNumber === -1743) note = 'Allow Tapu to control ' + p[1] + ': System Settings, Privacy & Security, Automation.'; }
+    catch (e) { if (e.errorNumber === -1743) note = 'Allow Orla to control ' + p[1] + ': System Settings, Privacy & Security, Automation.'; }
   }
   const o = { media, mediaOk: true, note };
   try { const v = me.getVolumeSettings(); if (typeof v.outputVolume === 'number') { o.vol = v.outputVolume; o.mute = !!v.outputMuted; } if (typeof v.inputVolume === 'number') { o.mic = v.inputVolume === 0; o.micLevel = v.inputVolume; } } catch (e) { }
@@ -44,7 +44,7 @@ async function status() {
   // one line for each network, the one with "<Link#" has the totals. The busiest network is the one in use.
   for (const l of net.split('\n')) { const c = l.trim().split(/\s+/); if (!/^en\d/.test(c[0]) || !/^<Link#/.test(c[2] || '') || c.length < 10) continue; const n = c.slice(-7).map(Number), i = n[2], o = n[5]; if (i + o > rx + tx) { rx = i; tx = o; } }
   const use = ps.split('\n').map(l => /^\s*(\d+)\s+(.*)$/.exec(l)).filter(Boolean); let list = []; try { list = JSON.parse(apps); } catch { }
-  return { rx, tx, apps: list.filter(([, , id]) => id && id !== 'com.apple.finder' && id !== 'np.tapu.island').map(([name, path, id]) => ({ id, name, mem: use.reduce((a, m) => a + (m[2].startsWith(path + '/') ? m[1] * 1024 : 0), 0) })).sort((a, b) => b.mem - a.mem).slice(0, 3) };
+  return { rx, tx, apps: list.filter(([, , id]) => id && id !== 'com.apple.finder' && id !== 'np.orla.island').map(([name, path, id]) => ({ id, name, mem: use.reduce((a, m) => a + (m[2].startsWith(path + '/') ? m[1] * 1024 : 0), 0) })).sort((a, b) => b.mem - a.mem).slice(0, 3) };
 }
 module.exports = function startMacHelper({ onMessage, onStop }) {
   let child, fails = 0, closed = false, player = '', micNow = 75, micWas = 75;
@@ -57,7 +57,7 @@ module.exports = function startMacHelper({ onMessage, onStop }) {
     const end = e => {
       if (done || closed) return; done = true;
       fails = Date.now() - started > 60000 ? 1 : fails + 1;
-      if (fails > 3) onStop('Tapu cannot reach the music controls. ' + (e || err).trim().split('\n')[0].slice(0, 160)); else setTimeout(go, 2000 * fails);
+      if (fails > 3) onStop('Orla cannot reach the music controls. ' + (e || err).trim().split('\n')[0].slice(0, 160)); else setTimeout(go, 2000 * fails);
     };
     child.on('error', e => end(e.message)); child.on('exit', () => end());
   })();

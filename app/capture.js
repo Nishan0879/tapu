@@ -1,4 +1,4 @@
-// Screenshots: the system tool takes the picture, Tapu keeps it in Pictures/Tapu. Reading the text in a picture uses Windows, on this computer.
+// Screenshots: the system tool takes the picture, Orla keeps it in Pictures/Orla. Reading the text in a picture uses Windows, on this computer.
 const { app, shell, nativeImage } = require('electron'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const MAC = process.platform === 'darwin';
 module.exports = function capture({ helper, newId }) {
@@ -13,7 +13,7 @@ module.exports = function capture({ helper, newId }) {
     },
     keep(png) {
       until = 0;
-      const dir = path.join(app.getPath('pictures'), 'Tapu'); fs.mkdirSync(dir, { recursive: true });
+      const dir = path.join(app.getPath('pictures'), 'Orla'); fs.mkdirSync(dir, { recursive: true });
       let file = path.join(dir, `Screenshot ${stamp()}.png`); for (let n = 2; fs.existsSync(file); n++) file = path.join(dir, `Screenshot ${stamp()} (${n}).png`);
       fs.writeFileSync(file, png);
       const img = nativeImage.createFromBuffer(png), s = img.getSize();
@@ -22,7 +22,7 @@ module.exports = function capture({ helper, newId }) {
     },
     // answers { text } or { error }
     read(file) {
-      if (process.platform === 'linux' && !process.env.TAPU_TEST_HELPER) return Promise.resolve({ error: 'This works only on Windows and Mac.' });
+      if (process.platform === 'linux' && !process.env.ORLA_TEST_HELPER) return Promise.resolve({ error: 'This works only on Windows and Mac.' });
       return new Promise(done => {
         const no = ++askNo, end = r => { clearTimeout(t); waiting.delete(no); done(r); }, t = setTimeout(() => end({ error: 'No answer. Try again.' }), 20000);
         waiting.set(no, end); helper()?.send({ c: 'ocr', id: no, path: file });

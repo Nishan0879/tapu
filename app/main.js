@@ -3,10 +3,11 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const QR = require('qrcode');
 const { createPhoneServer, addresses } = require('./phone');
 const startHelper = require('./helper'), today = require('./today');
-const os = require('os'), startBridge = require('./bridge'), startUpdates = require('./update'), startCapture = require('./capture'), programs = require('./programs');
+const os = require('os'), startBridge = require('./bridge'), startUpdates = require('./update'), startCapture = require('./capture'), programs = require('./programs'), old = require('./old'), startEdges = require('./edges');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
+else old.takeData();
 const id = () => crypto.randomBytes(6).toString('hex');
 const HOTKEY = 'Control+Shift+Space', MAC = process.platform === 'darwin';
 const SIZES = { idle: [150, 32], pop: [330, 32], open: [664, 404] };
@@ -21,16 +22,17 @@ let shownNotch = 0;
 let win, tray, mode = 'idle', hidden = false;
 let store = { notes: [], shelf: [], pins: [], align: 'center', pauseClip: false,
   todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: !MAC, appNotices: false, screen: '',
-  replies: [], shots: [], seenApps: [], mutedApps: [], focusMode: true, focusDays: {}, look: 'island', size: 'normal', hiddenTabs: [] };   // on a Mac this needs a permission, so it starts off
+  replies: [], shots: [], seenApps: [], mutedApps: [], focusMode: true, focusDays: {}, look: 'island', size: 'normal', hiddenTabs: [], edges: true, edgesTold: false };   // on a Mac this needs a permission, so it starts off
 let clips = [];            // unpinned history lives in memory only
 let helper = null, pc = { media: null, mediaOk: false, vol: null, mute: false, bright: null, error: '' }, art = { key: '', url: '' }, fullHidden = false;
+let edges = null;
 let updates = null, updateState = { version: app.getVersion(), next: '', busy: '', error: '' };
 let monitorTimer = null;
 let timer = null, watch = null, events = [], calError = '', weather = null, weatherError = '', awake = null, download = null;
 let phone = null, addrIndex = 0, outText = '', phoneInfo = { on: false };
 
 // ---------- saving ----------
-const storeFile = () => path.join(app.getPath('userData'), 'tapu.json');
+const storeFile = () => path.join(app.getPath('userData'), 'orla.json');
 function load() {
   let raw;
   try { raw = fs.readFileSync(storeFile(), 'utf8'); } catch { return; }
@@ -83,7 +85,7 @@ function createWindow() {
   win = new BrowserWindow({
     ...(MAC ? { type: 'panel', enableLargerThanScreen: true, hiddenInMissionControl: true, roundedCorners: false } : {}),
     width: 150, height: 32, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false,
-    fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, title: 'Tapu',
+    fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, title: 'Orla',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false }
   });
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -128,7 +130,7 @@ const state = () => ({
   clips: clips.map(({ png, ...c }) => c), notes: store.notes, pauseClip: store.pauseClip,
   mac: MAC, notch: shownNotch, shelf: store.shelf, phone: phoneInfo, outText, hotkey: 'Ctrl+Shift+Space',
   pc: { ...pc, monitors: undefined }, monitors: monitors(), art, timer, watch, todos: store.todos, reminders: store.reminders, zones: store.zones, apps: store.apps,
-  events, calOn: !!store.cal, calError, weather, weatherError, city: store.city?.name || '', download, awake: awake !== null, update: updateState,
+  events, calOn: !!store.cal, calError, weather, weatherError, city: store.city?.name || '', download, awake: awake !== null, update: updateState, edge: edges?.state || { can: false },
   replies: store.replies, shots: store.shots, inbox, seenApps: store.seenApps, mutedApps: store.mutedApps, focus: focusTime(), quiet: !!quiet(),
   settings: { look: store.look, size: store.size, hiddenTabs: store.hiddenTabs, focusMode: store.focusMode, align: store.align, screen: store.screen || String(screen.getPrimaryDisplay().id), hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, appNotices: store.appNotices, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
 });
@@ -223,7 +225,7 @@ async function phoneOn() {
   addrIndex = 0;
   try {
     phone = await createPhoneServer({
-      saveDir: path.join(app.getPath('downloads'), 'Tapu'),
+      saveDir: path.join(app.getPath('downloads'), 'Orla'),
       getState: () => ({ text: outText, files: store.shelf.filter(f => f.size != null).map(({ id, name, size }) => ({ id, name, size })) }),
       getFile: fid => store.shelf.find(f => f.id === fid && f.size != null),
       onText: async t => {
@@ -242,7 +244,7 @@ function phoneOff() { if (phone) phone.close(); phone = null; outText = ''; retu
 // ---------- Windows controls ----------
 function startWindows() {
   helper = startHelper({
-    testScript: app.isPackaged ? null : process.env.TAPU_TEST_HELPER,
+    testScript: app.isPackaged ? null : process.env.ORLA_TEST_HELPER,
     onStop: error => { pc = { ...pc, media: null, error }; push(); },
     onMessage: m => {
       if (m.log) return console.log('helper', m.log);
@@ -336,7 +338,7 @@ function tick() {
 // ---------- calendar and weather ----------
 const seal = t => safeStorage.isEncryptionAvailable() ? 'e:' + safeStorage.encryptString(t).toString('base64') : 'p:' + Buffer.from(t).toString('base64');
 const unseal = t => { const b = Buffer.from(t.slice(2), 'base64'); return t[0] === 'e' ? safeStorage.decryptString(b) : b.toString(); };
-const why = e => /fetch failed|timeout|abort/i.test(e.message) ? 'No answer. Check your internet connection.' : e.message;
+const why = e => /decrypt/i.test(e.message) ? 'Paste your calendar link again. This copy of Orla cannot open the saved one.' : /fetch failed|timeout|abort/i.test(e.message) ? 'No answer. Check your internet connection.' : e.message;
 async function refreshCalendar() {
   if (!store.cal) return;
   const at = store.cal;
@@ -485,7 +487,7 @@ const actions = {
   readShot: async i => { const s = store.shots.find(s => s.id === i); return s ? textOf(s.path) : { error: 'This file is not here now.' }; },
   readClip: async i => {
     const c = clipById(i); if (c?.kind !== 'image') return { error: 'This copy is not here now.' };
-    const f = path.join(app.getPath('temp'), 'tapu-' + id() + '.png');
+    const f = path.join(app.getPath('temp'), 'orla-' + id() + '.png');
     try { fs.writeFileSync(f, c.png); return await textOf(f); } finally { fs.rmSync(f, { force: true }); }
   },
   dropShot: i => { store.shots = store.shots.filter(s => s.id !== i); save(); push(); },
@@ -498,6 +500,7 @@ const actions = {
   mic: () => { if (typeof pc.mic !== 'boolean') return; pc.mic = !pc.mic; helper?.send({ c: 'mic', v: pc.mic }); push(); },
   join: start => { const e = events.find(e => e.link && e.start === start.at && e.title === start.title); if (e) shell.openExternal(e.link); },
   hideTab: ({ tab, on }) => { tab = String(tab).slice(0, 12); if (tab === 'pc') return; store.hiddenTabs = store.hiddenTabs.filter(t => t !== tab); if (on) store.hiddenTabs.push(tab); save(); push(); },
+  edges: on => { store.edges = !!on; edges.turn(store.edges); save(); push(); buildTray(); }, edgeSettings: () => edges.settings(),
   checkUpdate: () => updates.check(true), installUpdate: () => updates.install(),
   awake: () => { if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; } else awake = powerSaveBlocker.start('prevent-display-sleep'); push(); },
   setting: ({ key, value }) => {
@@ -541,7 +544,7 @@ ipcMain.on('drag', (e, i) => {
 function buildTray() {
   if (!tray) {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: MAC ? 18 : 32 }));
-    tray.setToolTip('Tapu'); if (!MAC) tray.on('click', () => toggle());
+    tray.setToolTip('Orla'); if (!MAC) tray.on('click', () => toggle());
   }
   const spot = (label, v) => ({ label, type: 'radio', checked: store.align === v, click: () => { store.align = v; save(); place(); push(); } });
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -549,10 +552,11 @@ function buildTray() {
     { label: hidden ? 'Show the island' : 'Hide the island', click: () => { hidden = !hidden; hidden ? win.hide() : win.showInactive(); buildTray(); } },
     { type: 'separator' },
     { label: 'Position', submenu: [spot('Left', 'left'), spot('Center', 'center'), spot('Right', 'right')] },
+    ...(edges?.state.can ? [{ label: MAC ? 'Trackpad edges' : 'Touchpad edges', submenu: [{ label: 'On', type: 'checkbox', checked: store.edges, click: () => actions.edges(!store.edges) }, { label: 'Settings', enabled: store.edges, click: () => edges.settings() }] }] : []),
     { label: 'Pause clipboard history', type: 'checkbox', checked: store.pauseClip, click: actions.pauseClip },
     { label: MAC ? 'Open at login' : 'Start with Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.getLoginItemSettings().openAtLogin, click: i => app.setLoginItemSettings({ openAtLogin: i.checked }) },
     { type: 'separator' },
-    { label: 'Quit Tapu', click: () => app.quit() }
+    { label: 'Quit Orla', click: () => app.quit() }
   ]));
 }
 function toggle() {
@@ -568,19 +572,18 @@ app.whenReady().then(async () => {
   if (MAC) { app.dock?.hide(); Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }])); }   // the Edit menu makes Cmd+C and Cmd+V work
   load();
   session.defaultSession.setPermissionRequestHandler((_, __, cb) => cb(false));
+  edges = startEdges({ onChange: e => {
+    push(); if (e.pads > 0 && !store.edgesTold) { store.edgesTold = true; save(); setTimeout(() => send('pop', { who: 'pc', text: !e.allowed ? 'Trackpad edges: open Mac, Edges' : e.key ? `Hold \` and slide on a ${MAC ? 'trackpad' : 'touchpad'} edge` : `Slide on an edge of your ${MAC ? 'trackpad' : 'touchpad'}`, long: true }), 1500); }
+  } });
   createWindow(); buildTray();
   globalShortcut.register(HOTKEY, toggle);
   for (const ev of ['display-metrics-changed', 'display-added', 'display-removed']) screen.on(ev, () => { place(); push(); clearTimeout(monitorTimer); monitorTimer = setTimeout(() => helper?.send({ c: 'monitors' }), 3000); });
   startWindows(); watchDownloads();
-  startBridge({ canShow: () => mode !== 'open' && !hidden && !fullHidden, onLevel: l => send('level', l), onOpen: toggle });
+  startBridge({ canShow: () => mode !== 'open' && !hidden && !fullHidden, onLevel: l => send('level', l), onOpen: toggle, onHello: m => edges.hello(m) });
   let toldVersion = '';
-  updates = startUpdates({ openPage: u => shell.openExternal(u), onChange: s => { updateState = s; push(); if (s.next && s.next !== toldVersion) { toldVersion = s.next; send('pop', { who: 'pc', text: `Tapu ${s.next} is ready to install` }); } } });
-  if (app.isPackaged && process.platform === 'win32') {   // Tapu moved (for example from the zip to the installer): start this copy with Windows, not the old one
-    const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', name = 'electron.app.' + app.getName(), { execFile } = require('child_process');
-    execFile('reg', ['query', key, '/v', name], { windowsHide: true }, (e, text) => {
-      if (!e && !text.toLowerCase().includes(process.execPath.toLowerCase())) execFile('reg', ['add', key, '/v', name, '/d', `"${process.execPath}"`, '/f'], { windowsHide: true }, () => { });
-    });
-  }
+  updates = startUpdates({ openPage: u => shell.openExternal(u), onChange: s => { updateState = s; push(); if (s.next && s.next !== toldVersion) { toldVersion = s.next; send('pop', { who: 'pc', text: `Orla ${s.next} is ready to install` }); } } });
+  await old.takeStart(); push(); buildTray();
+  edges.turn(store.edges);
   if (app.isPackaged) { setTimeout(() => updates.check(), 20000); setInterval(() => updates.check(), 12 * 36e5); }
   setInterval(tick, 500);
   refreshCalendar(); refreshWeather();

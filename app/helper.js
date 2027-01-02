@@ -1,6 +1,6 @@
 // Starts windows-helper.ps1 and keeps it running.
 const { spawn } = require('child_process'), path = require('path'), readline = require('readline');
-module.exports = process.platform === 'darwin' && !process.env.TAPU_TEST_HELPER ? require('./mac-helper') : function startHelper({ onMessage, onStop, testScript }) {
+module.exports = process.platform === 'darwin' && !process.env.ORLA_TEST_HELPER ? require('./mac-helper') : function startHelper({ onMessage, onStop, testScript }) {
   let child, fails = 0, closed = false;
   const script = path.join(__dirname, 'windows-helper.ps1').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
   function go() {
@@ -16,7 +16,7 @@ module.exports = process.platform === 'darwin' && !process.env.TAPU_TEST_HELPER 
     const end = e => {
       if (done || closed) return; done = true; child = null;
       fails = Date.now() - started > 60000 ? 1 : fails + 1;
-      if (fails > 3) onStop('Tapu cannot reach the Windows controls. ' + (e || err).trim().split('\n')[0].slice(0, 160));
+      if (fails > 3) onStop('Orla cannot reach the Windows controls. ' + (e || err).trim().split('\n')[0].slice(0, 160));
       else setTimeout(go, 2000 * fails);
     };
     child.on('error', e => end(e.message)); child.on('exit', () => end());
