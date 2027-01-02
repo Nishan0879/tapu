@@ -1,48 +1,51 @@
-TAPU FOR MAC - an island at the top of your screen
+ORLA FOR MAC - an island at the top of your screen
 
 WHICH FILE
 Apple menu > About This Mac.
-- "Chip: Apple M..."  use Tapu-Mac-Apple-chip.zip
-- "Processor: Intel"  use Tapu-Mac-Intel.zip
+- "Chip: Apple M..."  use Orla-Mac-Apple-chip.zip
+- "Processor: Intel"  use Orla-Mac-Intel.zip
 
 START
-1. Double-click the zip file. Drag Tapu into the Applications folder.
-2. Double-click Tapu. macOS stops it, because the app is not registered with
+1. Double-click the zip file. Drag Orla into the Applications folder.
+2. Double-click Orla. macOS stops it, because the app is not registered with
    Apple. Click "Done" (not "Move to Trash").
-3. Open System Settings > Privacy & Security. Scroll down to "Tapu was blocked".
+3. Open System Settings > Privacy & Security. Scroll down to "Orla was blocked".
    Click "Open Anyway" and confirm. You do this one time only.
-   Do this only if you got Tapu from a person you trust.
+   Do this only if you got Orla from a person you trust.
 
 USE
 - Move the pointer to the top center of the screen. The island opens.
 - Click inside it to keep it open. Press Esc to close it.
 - Ctrl+Shift+Space opens and closes it. Cmd+1 to Cmd+9 change the helper.
-- The Tapu icon in the menu bar has position, pause, "Open at login" and quit.
+- The Orla icon in the menu bar has position, pause, "Open at login" and quit.
 
 PERMISSIONS (macOS asks for each one when it is necessary)
 - Control Spotify or Music: for the song name and the buttons.
 - Paste from other apps: for the copy history. Choose "Allow".
 - Local network and Downloads: for files from your phone.
 
-- Screen recording: for the Capture helper. Open Tapu again after you allow it.
+- Screen recording: for the Capture helper. Open Orla again after you allow it.
 
-NEW IN 0.6
-- Search: open Tapu and type. It finds apps, notes, copies, files and more.
-- Capture: take a screenshot and copy the text in it.
-- Clipboard, Replies: keep the texts that you send often.
-- Today: a Join button for online meetings, and a microphone button.
-- Timer: focus time. Mac, Status: internet speed and the largest open apps.
-- Mac, Look: colors, size, and which helpers show.
-- Tapu Edge for Mac works with Tapu.
-- "Ask" is removed. Your data stays.
+TRACKPAD EDGES
+- Open Mac, Edges, click "Change the edges", then "Open Accessibility". Turn on
+  Orla in the list. Orla needs this to see the ` key and to hold the pointer.
+- Hold the ` key (below Esc) and slide one finger along an edge: brightness,
+  volume, browser tabs, music position. Double-tap a top corner for more.
+- After an update, macOS can forget this permission. Remove Orla from the list
+  with the minus button, and add it again.
+
+FROM TAPU AND TAPU EDGE
+Orla is the new name of Tapu, and Tapu Edge is now a part of it. Orla copies your
+notes and edge settings. Then drag the two old apps to the Trash. Paste your
+calendar link again, and turn on "Open at login" again.
 
 NOT IN THE MAC VERSION
 - Messages from other apps, and voice notes. macOS does not permit an app to
   read notifications. To speak a note, use the dictation key of your Mac.
-- Brightness, and music from browsers. Tapu Edge can change the brightness.
+- Music from browsers. Brightness works with the trackpad edges, on the built-in screen.
 
 PRIVACY
 Notes, pinned copies and the shelf list stay on your Mac. macOS reads the text in
 a picture on your Mac. "Search the web" opens Google only when you click it.
-Weather sends your city to open-meteo.com. Tapu asks GitHub twice a day if there
+Weather sends your city to open-meteo.com. Orla asks GitHub twice a day if there
 is a new version.

@@ -338,7 +338,7 @@ function tick() {
 // ---------- calendar and weather ----------
 const seal = t => safeStorage.isEncryptionAvailable() ? 'e:' + safeStorage.encryptString(t).toString('base64') : 'p:' + Buffer.from(t).toString('base64');
 const unseal = t => { const b = Buffer.from(t.slice(2), 'base64'); return t[0] === 'e' ? safeStorage.decryptString(b) : b.toString(); };
-const why = e => /fetch failed|timeout|abort/i.test(e.message) ? 'No answer. Check your internet connection.' : e.message;
+const why = e => /decrypt/i.test(e.message) ? 'Paste your calendar link again. This copy of Orla cannot open the saved one.' : /fetch failed|timeout|abort/i.test(e.message) ? 'No answer. Check your internet connection.' : e.message;
 async function refreshCalendar() {
   if (!store.cal) return;
   const at = store.cal;
@@ -552,7 +552,7 @@ function buildTray() {
     { label: hidden ? 'Show the island' : 'Hide the island', click: () => { hidden = !hidden; hidden ? win.hide() : win.showInactive(); buildTray(); } },
     { type: 'separator' },
     { label: 'Position', submenu: [spot('Left', 'left'), spot('Center', 'center'), spot('Right', 'right')] },
-    ...(edges?.state.can ? [{ label: 'Touchpad edges', submenu: [{ label: 'On', type: 'checkbox', checked: store.edges, click: () => actions.edges(!store.edges) }, { label: 'Settings', enabled: store.edges, click: () => edges.settings() }] }] : []),
+    ...(edges?.state.can ? [{ label: MAC ? 'Trackpad edges' : 'Touchpad edges', submenu: [{ label: 'On', type: 'checkbox', checked: store.edges, click: () => actions.edges(!store.edges) }, { label: 'Settings', enabled: store.edges, click: () => edges.settings() }] }] : []),
     { label: 'Pause clipboard history', type: 'checkbox', checked: store.pauseClip, click: actions.pauseClip },
     { label: MAC ? 'Open at login' : 'Start with Windows', type: 'checkbox', enabled: app.isPackaged, checked: app.getLoginItemSettings().openAtLogin, click: i => app.setLoginItemSettings({ openAtLogin: i.checked }) },
     { type: 'separator' },
@@ -573,7 +573,7 @@ app.whenReady().then(async () => {
   load();
   session.defaultSession.setPermissionRequestHandler((_, __, cb) => cb(false));
   edges = startEdges({ onChange: e => {
-    push(); if (e.pads > 0 && !store.edgesTold) { store.edgesTold = true; save(); setTimeout(() => send('pop', { who: 'pc', text: e.key ? 'Hold ` and slide on a touchpad edge' : 'Slide on an edge of your touchpad', long: true }), 1500); }
+    push(); if (e.pads > 0 && !store.edgesTold) { store.edgesTold = true; save(); setTimeout(() => send('pop', { who: 'pc', text: !e.allowed ? 'Trackpad edges: open Mac, Edges' : e.key ? `Hold \` and slide on a ${MAC ? 'trackpad' : 'touchpad'} edge` : `Slide on an edge of your ${MAC ? 'trackpad' : 'touchpad'}`, long: true }), 1500); }
   } });
   createWindow(); buildTray();
   globalShortcut.register(HOTKEY, toggle);
