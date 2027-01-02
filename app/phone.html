@@ -7,7 +7,7 @@ button,.pick{display:block;width:100%;border:0;border-radius:16px;background:#0d
 .pick{background:none;box-shadow:inset 0 0 0 2px #0d1420;color:#0d1420}.pick input{position:absolute;opacity:0;width:1px}:focus-visible,.pick:focus-within{outline:3px solid #fff;outline-offset:2px}
 #msg{min-height:26px;margin-top:12px;font-weight:600}ul{list-style:none;padding:0;margin:0}li a{display:flex;justify-content:space-between;gap:14px;padding:14px 0;color:inherit;border-bottom:1.5px solid #0d142033}li span:first-child{overflow-wrap:anywhere}li span:last-child{white-space:nowrap}
 #out{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;border-radius:16px;padding:14px;user-select:all;-webkit-user-select:all}
-</style><main><header>Tapu</header>
+</style><main><header>Orla</header>
 <h2 style="margin-top:0">Send to the PC</h2>
 <textarea id="t" aria-label="Text to send" placeholder="Type or paste text or a link"></textarea><button id="s">Send text</button>
 <label class="pick">Choose files to send<input id="f" type="file" multiple></label><div id="msg" role="status"></div>
@@ -17,11 +17,11 @@ button,.pick{display:block;width:100%;border:0;border-radius:16px;background:#0d
 const $=i=>document.getElementById(i),say=m=>$('msg').textContent=m;
 const size=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB';
 $('s').onclick=async()=>{const v=$('t').value;if(!v.trim())return say('Type some text first.');
- try{const r=await fetch('text',{method:'POST',body:v});if(!r.ok)throw 0;$('t').value='';say('Sent. It is on the PC clipboard.')}catch{say('Not sent. Check that Phone is still on in Tapu.')}};
+ try{const r=await fetch('text',{method:'POST',body:v});if(!r.ok)throw 0;$('t').value='';say('Sent. It is on the PC clipboard.')}catch{say('Not sent. Check that Phone is still on in Orla.')}};
 $('f').onchange=async()=>{const fs=[...$('f').files];let n=0;for(const f of fs){
  const ok=await new Promise(d=>{const x=new XMLHttpRequest;x.open('POST','file?name='+encodeURIComponent(f.name));x.upload.onprogress=e=>say('Sending '+f.name+', '+Math.round(e.loaded/e.total*100)+'%');x.onload=()=>d(x.status==200);x.onerror=()=>d(false);x.send(f)});
- if(!ok){say(f.name+' was not sent. Check that Phone is still on in Tapu.');$('f').value='';return}n++}
- if(n)say(n+(n==1?' file':' files')+' sent. Look in Downloads, Tapu.');$('f').value=''};
+ if(!ok){say(f.name+' was not sent. Check that Phone is still on in Orla.');$('f').value='';return}n++}
+ if(n)say(n+(n==1?' file':' files')+' sent. Look in Downloads, Orla.');$('f').value=''};
 let was='';async function poll(){try{const raw=await(await fetch('state')).text();if(raw!==was){was=raw;const s=JSON.parse(raw);
  $('outBox').hidden=!s.text;$('out').textContent=s.text;$('filesBox').hidden=!s.files.length;
  $('files').replaceChildren(...s.files.map(f=>{const l=document.createElement('li'),a=document.createElement('a'),n=document.createElement('span'),z=document.createElement('span');a.href='file/'+f.id;a.download=f.name;n.textContent=f.name;z.textContent=size(f.size);a.append(n,z);l.append(a);return l}))}}catch{}setTimeout(poll,2000)}poll();

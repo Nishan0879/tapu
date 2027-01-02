@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
-contextBridge.exposeInMainWorld('tapu', {
+contextBridge.exposeInMainWorld('orla', {
   do: (name, arg) => ipcRenderer.invoke('do', name, arg),
   drag: id => ipcRenderer.send('drag', id),
   pathOf: file => webUtils.getPathForFile(file),

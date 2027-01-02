@@ -1,7 +1,7 @@
 const $ = s => document.querySelector(s), island = $('#island'), room = $('#room');
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
 const btn = (text, onclick, cls = 'link', props = {}) => el('button', { type: 'button', textContent: text, onclick, className: cls, ...props });
-const run = (name, arg) => tapu.do(name, arg);
+const run = (name, arg) => orla.do(name, arg);
 const MACOS = navigator.platform.startsWith('Mac'), all = ['clip', 'notes', 'send', 'shelf', 'music', 'today', 'timer', 'shot', 'msgs', 'find', 'pc'].filter(k => !(MACOS && k === 'msgs'));
 let order = all;   // the helpers that show
 let S = null, tab = 'clip', mode = 'idle', filter = '', noteId = null, cooldown = 0, shrink, popTimer, message = '', popFrom = null, popAlert = false, popMsg = 0;
@@ -34,8 +34,8 @@ island.addEventListener('mousedown', e => {
   if (onMessage()) { if (e.button) return; run('openMessage', popMsg); clearTimeout(popTimer); cooldown = Date.now() + 1200; return endPop(); }
   open(); run('focus'); });
 let speaking = false;   // the voice typing bar of Windows takes the focus; keep the note open
-tapu.on('blur', () => { if (!speaking) close(); }); tapu.on('leave', close);
-tapu.on('toggle', () => mode === 'open' ? close() : open());
+orla.on('blur', () => { if (!speaking) close(); }); orla.on('leave', close);
+orla.on('toggle', () => mode === 'open' ? close() : open());
 addEventListener('keydown', e => {
   if (e.key === 'Escape') close();
   // Typing with no field selected starts a search
@@ -72,9 +72,9 @@ function chime() {
   } catch { }
 }
 let alertTimer;
-// A slide from Tapu Edge
+// A slide from the touchpad edges
 const LEVEL_FACE = { volume: 'music', media: 'music', brightness: 'pc', tabs: 'pc', zoom: 'pc', desktops: 'pc' };
-tapu.on('level', l => {
+orla.on('level', l => {
   if (mode === 'open' || onMessage() || (popAlert && mode === 'pop')) return;
   const n = $('#level'), bar = l.level !== null; popFrom = null;
   n.querySelector('b').textContent = l.text; n.querySelector('small').textContent = l.sub; n.querySelector('span').hidden = !bar; n.querySelector('i').style.width = (l.level || 0) * 100 + '%';
@@ -94,7 +94,7 @@ const onPop = p => {
   $('#poptext').textContent = p.text; $('#island').classList.toggle('alert', popAlert); showPeek(p.who); setMode('pop');
   clearTimeout(popTimer); if (!(popMsg && island.matches(':hover'))) popTimer = setTimeout(endPop, p.alert ? 9000 : popMsg ? 7000 : p.long ? 5000 : 2200);
 };
-tapu.on('pop', onPop);
+orla.on('pop', onPop);
 $('#alert').onclick = () => { const a = $('#alert'); a.hidden = true; if (a.msg) run('openMessage', a.msg); };
 
 // ---------- tabs ----------
@@ -177,7 +177,7 @@ const rooms = {
     if (!S.shelf.length) return [got, empty('Drop files here', 'Drag a file to the top of the screen. The island opens and holds it. Drag it out again into any app.')];
     return [got, el('div', { className: 'list files' }, ...S.shelf.map(f => {
       const b = el('button', { type: 'button', className: 'file', title: f.path, draggable: true, onclick: async () => { message = await run('openFile', f.id); render(); }, oncontextmenu: () => run('showFile', f.id) }, el('img', { src: f.icon || '', alt: '' }), el('span', { textContent: f.name }));
-      b.addEventListener('dragstart', e => { e.preventDefault(); tapu.drag(f.id); });
+      b.addEventListener('dragstart', e => { e.preventDefault(); orla.drag(f.id); });
       return el('div', { className: 'cell' }, b, btn('Remove', () => run('dropFile', f.id), 'link x', { title: 'Take it off the shelf. The file is not deleted.' }));
     })), el('p', { className: 'hint', textContent: message || 'Click to open. Right-click to show the folder. Drag out to use.' })];
   }
@@ -204,8 +204,8 @@ function paint() {
   document.body.style.setProperty('--tab', Math.min(42, Math.floor(450 / order.length)) + 'px');
 }
 function shape() { paint(); if (!order.includes(tab)) tab = order[0]; document.body.classList.toggle('notch', S.notch > 0); document.body.style.setProperty('--nh', S.notch + 'px'); }
-tapu.on('state', s => { S = s; shape(); if (sliding) S.pc.vol ??= 0; render(); });
-tapu.on('live', p => { const { vol, mute } = p; const redraw = S && tab === 'music' && !sliding && mute !== S.pc.mute; if (S) S.pc = p; if (redraw) render(); });
+orla.on('state', s => { S = s; shape(); if (sliding) S.pc.vol ??= 0; render(); });
+orla.on('live', p => { const { vol, mute } = p; const redraw = S && tab === 'music' && !sliding && mute !== S.pc.mute; if (S) S.pc = p; if (redraw) render(); });
 run('state').then(s => { S = s; shape(); tick(); render(); });
 // battery notices
 navigator.getBattery?.().then(b => {
@@ -219,4 +219,4 @@ let depth = 0;
 addEventListener('dragenter', e => { if (![...e.dataTransfer.types].includes('Files')) return; depth++; if (tab !== 'shelf' && !(mode === 'open' && tab === 'pc' && sub.pc === 'Apps')) go('shelf'); open(); island.classList.add('drop'); });
 addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; island.classList.remove('drop'); } });
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); depth = 0; island.classList.remove('drop'); const p = [...e.dataTransfer.files].map(tapu.pathOf).filter(Boolean); if (p.length) run(tab === 'pc' ? 'addApps' : 'addFiles', p); });
+addEventListener('drop', e => { e.preventDefault(); depth = 0; island.classList.remove('drop'); const p = [...e.dataTransfer.files].map(orla.pathOf).filter(Boolean); if (p.length) run(tab === 'pc' ? 'addApps' : 'addFiles', p); });

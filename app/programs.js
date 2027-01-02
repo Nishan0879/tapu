@@ -13,7 +13,7 @@ async function walk(dir, depth, out) {
 module.exports = {
   async load() {
     if (Date.now() - at < 5 * 6e4) return; at = Date.now();
-    const found = [], dirs = process.env.TAPU_TEST_PROGRAMS ? [process.env.TAPU_TEST_PROGRAMS] : process.platform === 'darwin' ? ['/Applications', '/System/Applications', path.join(app.getPath('home'), 'Applications')]
+    const found = [], dirs = process.env.ORLA_TEST_PROGRAMS ? [process.env.ORLA_TEST_PROGRAMS] : process.platform === 'darwin' ? ['/Applications', '/System/Applications', path.join(app.getPath('home'), 'Applications')]
       : process.platform === 'win32' ? [path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft\\Windows\\Start Menu\\Programs'), path.join(app.getPath('appData'), 'Microsoft\\Windows\\Start Menu\\Programs')] : [];
     for (const d of dirs) await walk(d, 3, found);
     const names = new Set();
