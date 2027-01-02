@@ -14,6 +14,7 @@ exports.takeData = () => {
 const reg = (...a) => new Promise(r => execFile('reg', a, { windowsHide: true }, (e, out) => r(e ? '' : String(out))));
 // An old name or an old copy must not start with Windows. This copy takes its place.
 exports.takeStart = async () => {
+  if (app.isPackaged && process.platform === 'darwin') for (const name of ['Tapu', 'TapuEdge']) await new Promise(r => execFile('pkill', ['-x', name], () => r()));   // two islands at the same time do not work
   if (!app.isPackaged || process.platform !== 'win32') return;
   const mine = 'electron.app.' + app.getName(), now = await reg('query', RUN, '/v', mine); let on = !!now && !now.toLowerCase().includes(process.execPath.toLowerCase());
   for (const name of ['electron.app.Tapu', 'TapuEdge', 'Kinara']) if (await reg('query', RUN, '/v', name)) { on = true; await reg('delete', RUN, '/v', name, '/f'); }
