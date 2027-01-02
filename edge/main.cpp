@@ -366,7 +366,8 @@ void paint(HWND w) {
   }
   BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY); SelectObject(mem, o); DeleteObject(bm); DeleteDC(mem); EndPaint(w, &ps);
 }
-void showSettings() { ShowWindow(mainWnd, SW_SHOWNORMAL); SetForegroundWindow(mainWnd); InvalidateRect(mainWnd, nullptr, FALSE); }
+void showSettings() { ShowWindow(mainWnd, SW_SHOWNORMAL); ShowWindow(mainWnd, SW_SHOWNORMAL);   // Windows can ignore the first call when Orla started this program hidden
+  SetForegroundWindow(mainWnd); InvalidateRect(mainWnd, nullptr, FALSE); }
 void copyDetails() {
   std::wstring t = L"Orla " ORLA_VER L"\r\nTouchpads: " + std::to_wstring((int)padCount) + L"\r\n" + details + L"Reports: " + std::to_wstring(reports) + L"\r\nIsland: " + (islandOk ? L"yes" : L"no") + L"\r\nTrigger key: " + (set.key ? L"on" : L"off") + L"\r\nBrightness: " + std::to_wstring(brightNow) + L"\r\nSound: " + (vol.open() ? L"yes" : L"no") + L"\r\n";
   if (!OpenClipboard(mainWnd)) return; EmptyClipboard(); HGLOBAL m = GlobalAlloc(GMEM_MOVEABLE, (t.size() + 1) * 2); memcpy(GlobalLock(m), t.c_str(), (t.size() + 1) * 2); GlobalUnlock(m); SetClipboardData(CF_UNICODETEXT, m); CloseClipboard(); SetWindowTextW(copyBtn, L"Copied");

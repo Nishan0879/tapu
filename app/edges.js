@@ -7,7 +7,7 @@ module.exports = function startEdges({ onChange }) {
   const set = s => { const was = JSON.stringify(state); Object.assign(state, s); if (JSON.stringify(state) !== was) onChange(state); };
   function start() {
     if (!state.can || child) return;
-    const at = Date.now(), c = child = spawn(exe, ['--hidden', '--parent', String(process.pid)], { stdio: 'ignore', windowsHide: true });
+    const at = Date.now(), c = child = spawn(exe, ['--hidden', '--parent', String(process.pid)], { stdio: 'ignore' });
     let over = false;
     const end = () => { if (over) return; over = true; if (child === c) child = null; set({ pads: -1 }); if (!on) return; if (Date.now() - at > 60000) falls = 0; if (++falls <= 3) setTimeout(() => on && start(), 2000); };   // it stopped: try again, three times
     c.on('error', end); c.on('exit', end);
