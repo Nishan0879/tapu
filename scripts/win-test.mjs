@@ -112,7 +112,7 @@ await check('Music: a Spotify search opens Spotify', async () => {
 await check('Music: YouTube opens in Orla with results', async () => {
   await w.evaluate(() => { open(); run('focus'); go('music'); }); await S(700); await w.getByLabel('Search a song, artist or video').fill('blender open movie big buck bunny'); await w.getByRole('button', { name: 'YouTube', exact: true }).click();
   const r = await until(async () => { const v = await tubeView(`document.querySelectorAll('a[href*="/watch?v="]').length`); return v?.shown && v.got > 3 && v; }, 40000).catch(async () => { try { desk('youtube-results'); } catch { } throw new Error(JSON.stringify([await tubeView('location.href + document.body.innerText.slice(0,300)'), await w.evaluate(() => S.tube)])); });
-  await S(1500); desk('youtube-results'); return r.got + ' links';
+  await until(() => w.evaluate(() => !S.tube.busy)); await S(2000); desk('youtube-results'); const look = (await tubeView(`getComputedStyle(document.body).backgroundColor + ' ' + (document.querySelector('#masthead-container')?.offsetHeight || 0)`)).got; if (!/ 0$/.test(look) || /255, 255, 255|15, 15, 15/.test(look)) throw new Error('look: ' + look); return r.got + ' links, ' + look;
 });
 await check('YouTube plays a video in Orla', async () => {
   await tubeView(`document.querySelector('a[href*="/watch?v="]').click()`); const now = `(() => { const v = document.querySelector('video'); return v ? v.currentTime : -1; })()`;
