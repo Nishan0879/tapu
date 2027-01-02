@@ -1,8 +1,8 @@
-# Tapu
+# Orla
 
-**An island for the top of your Windows screen.** Tapu (टापु) means "island" in Nepali.
+**An island for the top of your screen, and controls on the edges of your touchpad.** One free app for Windows and Mac. Orla was called Tapu and Tapu Edge before.
 
-![Tapu demo](docs/demo.gif)
+![Orla demo](docs/demo.gif)
 
 [Watch the demo with sound](docs/demo.mp4)
 
@@ -27,23 +27,39 @@ It can also show finished downloads, and messages from other apps if you turn th
 More things it can do:
 
 - Save the texts that you send often, and copy them with one click (Clipboard, Replies).
-- Warn you before an online meeting, with a Join button, and mute your microphone (Today).
+- Warn you before an online meeting, with a Join button (Today).
+- Mute your microphone in all apps with one click (PC, Status).
 - Keep messages quiet while a focus timer runs, and count your focus time (Timer).
 - Write a note with your voice, with the voice typing of Windows (Notes, Speak).
 - Change the colors, the size and the helpers that show (PC, Look).
 
-With [Tapu Edge](https://github.com/Nishan0879/tapu-edge), your touchpad edges control volume, brightness, video position and tabs, and the slides can show in the island.
+## Touchpad edges
+
+On a laptop, hold the `` ` `` key (below Esc) and slide one finger along an edge of the touchpad:
+
+| Edge | What it does at first |
+| --- | --- |
+| Left | Screen brightness |
+| Right | Volume |
+| Top | Browser tabs |
+| Bottom | Position in the video or song |
+
+Double-tap a top corner to open Orla or to mute the sound. A quick tap on the key still types the character. Change every edge in PC, Edges. On Windows, this needs a precision touchpad. On a Mac, it needs the Accessibility permission for Orla.
+
+## From Tapu or Tapu Edge
+
+Install Orla, or use the update button in Tapu. Your notes and settings stay. On Windows, the installer removes the two old apps. On a Mac, drag them to the Trash, and paste your calendar link again.
 
 ## Download
 
 Open the [newest release](https://github.com/Nishan0879/tapu/releases/latest) and get one of these files:
 
-- `Tapu-Setup.exe` installs Tapu. It does not need administrator rights. When a new version is ready, Tapu tells you, and one click installs it.
-- `Tapu-Windows.zip` needs no installation. Extract it and start `Tapu.exe`.
+- `Orla-Setup.exe` installs Orla. It does not need administrator rights. When a new version is ready, Orla tells you, and one click installs it.
+- `Orla-Windows.zip` needs no installation. Extract it and start `Orla.exe`.
 
 They are for Windows 10 and 11 (64-bit). The app is not signed, so Windows can show a warning.
 
-**Mac:** get `Tapu-Mac-Apple-chip.zip` (M1 or newer) or `Tapu-Mac-Intel.zip` from the same page, and follow "Read me first" in it. The Mac version does not have messages from other apps and voice notes.
+**Mac:** get `Orla-Mac-Apple-chip.zip` (M1 or newer) or `Orla-Mac-Intel.zip` from the same page, and follow "Read me first" in it. The Mac version does not have messages from other apps and voice notes.
 
 Move the pointer to the top center of the screen, or press `Ctrl+Shift+Space`.
 
@@ -64,15 +80,15 @@ To make the installer, run `npm run setup:win`. The result is in `dist/setup`.
 
 - Notes, pinned copies and the shelf list stay on your PC. Other copies are deleted when you quit.
 - Copies that a password manager marks as private are skipped.
-- Weather sends your city to open-meteo.com. The calendar is read from the link you paste. Tapu asks GitHub twice a day if there is a new version.
-- Messages from other apps are off by default. Tapu keeps the last 50 until you close it, and never writes them to the disk.
+- Weather sends your city to open-meteo.com. The calendar is read from the link you paste. Orla asks GitHub twice a day if there is a new version.
+- Messages from other apps are off by default. Orla keeps the last 50 until you close it, and never writes them to the disk.
 - Windows reads the text in a picture on your computer. Voice typing is a part of Windows, and sends your voice to Microsoft.
-- Screenshots are in Pictures, Tapu. "Search the web" opens Google in your browser, only when you click it.
+- Screenshots are in Pictures, Orla. "Search the web" opens Google in your browser, only when you click it.
 - Phone transfer runs only while you turn it on. It is not encrypted, so use it on a network you trust.
 
 ## Status
 
-Version 0.6, an early release. Each version is installed, used, updated and removed automatically on a real Windows machine. Music and volume need more testing on real PCs. Please open an issue if something fails.
+Version 0.7, an early release. Each version is installed, used, updated and removed automatically on a real Windows machine. Music and volume need more testing on real PCs. Please open an issue if something fails.
 
 ## License
 
