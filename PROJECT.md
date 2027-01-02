@@ -17,14 +17,14 @@ One free app for a computer: an island at the top of the screen, and controls on
 - 2027-01-02 The installer removes Tapu Edge after it copies its settings.
 
 ## Done checks
-- [ ] DC1: When I install Orla on a clean computer, then the island opens and there is one tray icon.
+- [x] DC1: When I install Orla on a clean computer, then the island opens and there is one tray icon.
 - [x] DC2: When I install Orla on a computer with Tapu and Tapu Edge, then my notes, pinned copies and edge settings are there, and the two old apps are gone.
-- [ ] DC3: When Tapu 0.6.1 updates itself, then Orla starts.
-- [ ] DC4: When I open PC, Edges, then I see what each edge does, and I can turn the edges off and change them.
+- [x] DC3: When Tapu 0.6.1 updates itself, then Orla starts.
+- [x] DC4: When I open PC, Edges, then I see what each edge does, and I can turn the edges off and change them.
 - [ ] DC5: When I hold the ` key and slide on a touchpad edge, then brightness, volume, video or tabs change.
 - [x] DC6: When Orla closes or stops suddenly, then the touchpad part closes too.
 - [ ] DC7: When there is no touchpad, then the ` key types normally and the page tells me why the edges do nothing.
-- [ ] DC8: When the old app started with Windows, then Orla starts with Windows, and only Orla.
+- [x] DC8: When the old app started with Windows, then Orla starts with Windows, and only Orla.
 - [x] DC9: When I run the installer two times, then nothing is lost.
 - [x] DC10: When I uninstall Orla, then the program and its start entry are gone.
 
@@ -35,8 +35,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - Go back: uninstall Orla and install Tapu 0.6.1. The old `%APPDATA%\Tapu` is still there.
 
 ## Status
-Last public version: Tapu 0.6.1 and Tapu Edge 0.4.0. In work: Orla 0.7.0 on local branch `orla`.
-
-Tested 2027-01-02 with Wine and Linux, not on real Windows: DC2, DC4, DC6, DC7 (page text only), DC8, DC9, DC10 and the edges program through the real pipe.
-Not run: Orla on real Windows, the update from inside Tapu (DC3), a real touchpad (DC5), the saved calendar link after the change.
-To do: `scripts/win-test.mjs`, the workflows, README and the Mac version still use the name Tapu.
+Last public version: Tapu 0.6.1 and Tapu Edge 0.4.0. Ready to publish after Nishan says yes: Orla 0.7.0 for Windows and Mac.
+Test results: branches `windows` (41 passed) and `mac` (33 passed on each of 2 Macs), 2027-01-02.
+Not run: a real touchpad or trackpad (DC5), the ` key on a computer without a touchpad (DC7), the Accessibility question on a Mac (the test Mac allows it already).
+On a Mac, the saved calendar link cannot be taken over, and "Open at login" must be set again.
