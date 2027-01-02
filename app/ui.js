@@ -39,7 +39,8 @@ orla.on('toggle', () => mode === 'open' ? close() : open());
 addEventListener('keydown', e => {
   if (e.key === 'Escape') close();
   // Typing with no field selected starts a search
-  if (mode === 'open' && !e.ctrlKey && !e.metaKey && !e.altKey && /^[\p{L}\p{N}]$/u.test(e.key) && !e.target.closest?.('input,textarea') && order.includes('find')) { typedIn = true; go('find'); const f = room.querySelector('[data-keep=find]'); if (f) { query = ''; f.value = ''; f.focus(); } return; }
+  if (mode === 'open' && !e.ctrlKey && !e.metaKey && !e.altKey && /^[\p{L}\p{N}]$/u.test(e.key) && !e.target.closest?.('input,textarea') && (tab === 'music' || order.includes('find'))) { typedIn = true; if (tab === 'music') return room.querySelector('[data-keep=song]')?.focus();   // on the Music page, typing searches for a song
+    go('find'); const f = room.querySelector('[data-keep=find]'); if (f) { query = ''; f.value = ''; f.focus(); } return; }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && order[e.key - 1]) { e.preventDefault(); go(order[e.key - 1]); }
 });
 

@@ -159,10 +159,13 @@ const moreRooms = {
 
   music() {
     const p = S.pc, m = p.media;
-    if (p.error) return [empty('Music is not available', p.error)];
-    if (!m) return [empty('Play something', p.note || (S.mac ? 'Start a song in Spotify or Music. The controls show here.' : 'Start a song or video in Spotify, a browser or another player. The controls show here.')), volumeRow()];
+    const q = draft('song', { placeholder: 'Search a song, artist or video', maxLength: 200 }), last = S.settings.songOn;
+    const go = on => { const v = q.value.trim(); if (!v) return q.focus(); q.value = ''; run('songSearch', { q: v, on }); close(); };
+    const find = form(() => go(last), q, ...['YouTube', 'Spotify'].map(n => btn(n, () => go(n), 'btn' + (n === last ? '' : ' quiet'), { title: `Search on ${n}${n === last ? ' (Enter)' : ''}` })));
+    if (p.error) return [find, empty('Music is not available', p.error)];
+    if (!m) return [find, empty('Play something', p.note || (S.mac ? 'Start a song in Spotify or Music. The controls show here.' : 'Start a song or video in Spotify, a browser or another player. The controls show here.')), volumeRow()];
     const cover = S.art.key === m.key && S.art.url;
-    return [el('div', { className: 'music' },
+    return [find, el('div', { className: 'music' },
       cover ? el('img', { src: cover, alt: '', className: 'cover' }) : el('div', { className: 'cover none', innerHTML: figure('music') }),
       el('div', { className: 'side' }, el('b', { textContent: m.title, title: m.title }), el('p', { className: 'last', textContent: m.artist }),
         m.dur > 0 ? live('pos', slider('Position', m.pos, m.dur, v => { m.pos = v; run('seek', v); })) : null,
