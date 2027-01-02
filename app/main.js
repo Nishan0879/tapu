@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const QR = require('qrcode');
 const { createPhoneServer, addresses } = require('./phone');
 const startHelper = require('./helper'), today = require('./today');
-const os = require('os'), startBridge = require('./bridge'), startUpdates = require('./update'), startCapture = require('./capture'), programs = require('./programs'), old = require('./old'), startEdges = require('./edges');
+const os = require('os'), startBridge = require('./bridge'), startUpdates = require('./update'), startCapture = require('./capture'), programs = require('./programs'), old = require('./old'), startEdges = require('./edges'), startTube = require('./tube');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -25,7 +25,7 @@ let store = { notes: [], shelf: [], pins: [], align: 'center', pauseClip: false,
   replies: [], shots: [], seenApps: [], mutedApps: [], focusMode: true, focusDays: {}, look: 'island', size: 'normal', hiddenTabs: [], edges: true, edgesTold: false, songOn: 'YouTube' };   // on a Mac this needs a permission, so it starts off
 let clips = [];            // unpinned history lives in memory only
 let helper = null, pc = { media: null, mediaOk: false, vol: null, mute: false, bright: null, error: '' }, art = { key: '', url: '' }, fullHidden = false;
-let edges = null;
+let edges = null, tube = null;
 let updates = null, updateState = { version: app.getVersion(), next: '', busy: '', error: '' };
 let monitorTimer = null;
 let timer = null, watch = null, events = [], calError = '', weather = null, weatherError = '', awake = null, download = null;
@@ -69,11 +69,13 @@ function monitors() {
 }
 // ---------- window ----------
 const ZOOM = { small: .85, normal: 1, large: 1.2, huge: 1.4 }, zoom = () => ZOOM[store.size] || 1;
+let tall = false;   // the island is taller while it shows YouTube
+const tallHeight = (d, z) => Math.max(SIZES.open[1], Math.min(640, Math.floor(d.workArea.height * .9 / z)));
 function place() {
   if (!win || win.isDestroyed()) return;
   const d = islandDisplay(), b = d.bounds, n = store.align === 'center' && d.id === screen.getPrimaryDisplay().id ? notch() : 0;
   shownOn = d.id;
-  let [w, h] = SIZES[mode]; const z = n ? 1 : zoom(); w = Math.round(w * z); h = Math.round(h * z); if (win.webContents.getZoomFactor() !== z) win.webContents.setZoomFactor(z);
+  let [w, h] = SIZES[mode]; const z = n ? 1 : zoom(); if (mode === 'open' && tall) h = tallHeight(d, z); w = Math.round(w * z); h = Math.round(h * z); if (win.webContents.getZoomFactor() !== z) win.webContents.setZoomFactor(z);
   if (n) { if (mode === 'idle') [w, h] = [340, n]; if (mode === 'pop') [w, h] = [340, n + 34]; if (mode === 'open') h += n; }
   if (n !== shownNotch) { shownNotch = n; push(); }
   const at = { left: .25, center: .5, right: .75 }[store.align] || .5;
@@ -129,7 +131,7 @@ setInterval(() => {
 const state = () => ({
   clips: clips.map(({ png, ...c }) => c), notes: store.notes, pauseClip: store.pauseClip,
   mac: MAC, notch: shownNotch, shelf: store.shelf, phone: phoneInfo, outText, hotkey: 'Ctrl+Shift+Space',
-  pc: { ...pc, monitors: undefined }, monitors: monitors(), art, timer, watch, todos: store.todos, reminders: store.reminders, zones: store.zones, apps: store.apps,
+  tube: tube?.state || { on: false }, pc: { ...pc, monitors: undefined }, monitors: monitors(), art, timer, watch, todos: store.todos, reminders: store.reminders, zones: store.zones, apps: store.apps,
   events, calOn: !!store.cal, calError, weather, weatherError, city: store.city?.name || '', download, awake: awake !== null, update: updateState, edge: edges?.state || { can: false },
   replies: store.replies, shots: store.shots, inbox, seenApps: store.seenApps, mutedApps: store.mutedApps, focus: focusTime(), quiet: !!quiet(),
   settings: { look: store.look, size: store.size, hiddenTabs: store.hiddenTabs, focusMode: store.focusMode, align: store.align, screen: store.screen || String(screen.getPrimaryDisplay().id), hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, appNotices: store.appNotices, songOn: store.songOn, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
@@ -494,11 +496,13 @@ const actions = {
   // search
   programs: async () => { await programs.load(); return programs.names(); },
   openProgram: n => { const p = programs.path(String(n)); return p ? shell.openPath(p) : ''; },
-  // The Spotify app opens if it is installed. If not, the website opens.
+  tube: what => { if (['back', 'outside', 'stop'].includes(what)) tube[what](); }, tubeRect: r => tube.rect(r),
+  tall: on => { const was = tall; tall = !!on; if (was !== tall && mode === 'open') place(); const d = islandDisplay(); return tallHeight(d, win.webContents.getZoomFactor()); },
+  // YouTube opens inside Orla. The Spotify app opens if it is installed. If not, the website opens.
   songSearch: ({ q, on }) => {
     const t = encodeURIComponent(String(q).trim().slice(0, 200)); if (!t) return;
     store.songOn = on === 'Spotify' ? 'Spotify' : 'YouTube'; save(); push();
-    if (store.songOn === 'YouTube') return shell.openExternal('https://www.youtube.com/results?search_query=' + t);
+    if (store.songOn === 'YouTube') return tube.search(String(q).trim().slice(0, 200));
     const web = () => shell.openExternal('https://open.spotify.com/search/' + t);
     return app.getApplicationNameForProtocol('spotify:') ? shell.openExternal('spotify:search:' + t).catch(web) : web();
   },
@@ -580,6 +584,7 @@ app.whenReady().then(async () => {
   if (MAC) { app.dock?.hide(); Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }])); }   // the Edit menu makes Cmd+C and Cmd+V work
   load();
   session.defaultSession.setPermissionRequestHandler((_, __, cb) => cb(false));
+  tube = startTube({ getWin: () => win, onChange: () => push(), openOutside: u => shell.openExternal(u), onEscape: () => { win.webContents.focus(); send('leave'); } });
   edges = startEdges({ onChange: e => {
     push(); if (e.pads > 0 && !store.edgesTold) { store.edgesTold = true; save(); setTimeout(() => send('pop', { who: 'pc', text: !e.allowed ? 'Trackpad edges: open Mac, Edges' : e.key ? `Hold \` and slide on a ${MAC ? 'trackpad' : 'touchpad'} edge` : `Slide on an edge of your ${MAC ? 'trackpad' : 'touchpad'}`, long: true }), 1500); }
   } });
