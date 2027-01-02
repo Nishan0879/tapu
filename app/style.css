@@ -117,7 +117,7 @@ body.night{--i:238 241 246;--ink:rgb(var(--i));--soft:rgb(var(--i)/.72);--line:r
 .strip{display:grid;gap:8px;align-content:start}.strip button{border:0;padding:0;border-radius:10px;overflow:hidden;height:64px;cursor:pointer;background:rgb(var(--i)/.1)}.strip img{width:100%;height:100%;object-fit:cover;display:block}.strip [aria-current=true]{outline:3px solid var(--ink);outline-offset:-3px}
 /* Search */
 .found button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:6px 10px;border-radius:10px;cursor:pointer}.found svg{width:26px;height:26px;flex:none}.found small{font-size:12.500px;color:var(--soft)}.found [aria-selected=true],.found button:hover{background:rgb(var(--i)/.13)}
-.join{padding:4px 13px}.btn.warn{background:#d9382c;color:#fff}.btn.warn:hover{background:#b92b20}.looks+*{min-width:0}.event{align-items:center}
+.join,.btn.small{padding:4px 13px}.btn.warn{background:#d9382c;color:#fff}.btn.warn:hover{background:#b92b20}.looks+*{min-width:0}.event{align-items:center}
 .cell{min-width:0}textarea[rows]{flex:1}
 #island,#room{overflow:clip}
 .pad{display:flex;gap:26px;align-items:center}.pad svg{width:210px;height:134px;display:block}.pad dl{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;margin:0}.pad dt{color:var(--soft)}.pad dd{margin:0;font-weight:600}

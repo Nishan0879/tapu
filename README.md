@@ -27,7 +27,8 @@ It can also show finished downloads, and messages from other apps if you turn th
 More things it can do:
 
 - Save the texts that you send often, and copy them with one click (Clipboard, Replies).
-- Warn you before an online meeting, with a Join button, and mute your microphone (Today).
+- Warn you before an online meeting, with a Join button (Today).
+- Mute your microphone in all apps with one click (PC, Status).
 - Keep messages quiet while a focus timer runs, and count your focus time (Timer).
 - Write a note with your voice, with the voice typing of Windows (Notes, Speak).
 - Change the colors, the size and the helpers that show (PC, Look).

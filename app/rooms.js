@@ -74,7 +74,13 @@ function brightRows() {
 
 const span = ms => { const m = Math.round(ms / 6e4), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
 const ago = t => { const m = Math.floor((Date.now() - t) / 6e4); return m < 1 ? 'now' : m < 60 ? m + ' min' : hm(t); };
-const micButton = () => typeof S.pc.mic !== 'boolean' ? null : btn(S.pc.mic ? 'Microphone is off. Turn on' : 'Mute microphone', () => run('mic'), 'btn quiet' + (S.pc.mic ? ' warn' : ''));
+// Sound and microphone share one row of the Status page
+const micRow = () => {
+  const row = volumeRow(), m = S.pc.mic; if (typeof m !== 'boolean') return row;
+  const b = btn(m ? 'Microphone off' : 'Microphone on', () => run('mic'), 'btn quiet small' + (m ? ' warn' : '')); b.title = m ? 'No app can hear you. Click to turn the microphone on.' : 'Click to turn the microphone off in all apps.'; b.setAttribute('aria-pressed', !m);
+  if (!row) return el('div', { className: 'row' }, b);
+  row.append(b); return row;
+};
 const popText = r => { message = r.error || `Copied ${r.words} ${r.words === 1 ? 'word' : 'words'}`; render(); };
 // Texts that the user sends often
 function replies() {
@@ -183,7 +189,7 @@ const moreRooms = {
       const u = draft('cal', { placeholder: 'https://calendar.google.com/calendar/ical/...', type: 'password', autocomplete: 'off' });
       return [head, el('div', { className: 'empty wide' }, el('b', { textContent: 'Connect your calendar' }),
         el('p', { className: 'hint', textContent: 'On a computer, open Google Calendar, Settings, your calendar, "Integrate calendar". Copy "Secret address in iCal format" and paste it here. Orla can only read the calendar. The link stays on this computer.' })),
-        S.calError ? el('p', { className: 'hint', textContent: S.calError }) : null, form(() => run('setCalendar', u.value), u, add('Connect')), micButton() && el('div', { className: 'row' }, micButton())].filter(Boolean);
+        S.calError ? el('p', { className: 'hint', textContent: S.calError }) : null, form(() => run('setCalendar', u.value), u, add('Connect'))].filter(Boolean);
     }
     let day = '';
     const rows = S.events.flatMap(e => {
@@ -192,7 +198,7 @@ const moreRooms = {
       out.push(el('div', { className: 'event' }, el('span', { className: 'num', textContent: e.allDay ? 'All day' : hm(e.start) }), el('span', { className: 'grow last', textContent: e.title, title: e.place }), e.link ? btn('Join', () => { run('join', { at: e.start, title: e.title }); close(); }, 'btn join') : null)); return out;
     });
     return [head, el('div', { className: 'list' }, ...(rows.length ? rows : [el('p', { className: 'hint', textContent: S.calError ? '' : 'No events in the next 7 days.' })])),
-      el('div', { className: 'row' }, micButton(), el('span', { className: 'hint grow last', textContent: S.calError }), btn('Refresh', () => run('refreshCalendar')), btn('Disconnect', () => run('dropCalendar')))];
+      el('div', { className: 'row' }, el('span', { className: 'hint grow last', textContent: S.calError }), btn('Refresh', () => run('refreshCalendar')), btn('Disconnect', () => run('dropCalendar')))];
   },
 
   timer() {
@@ -262,7 +268,7 @@ const moreRooms = {
         S.monitors.length > 1 ? el('div', { className: 'row' }, el('span', { textContent: 'Show on' }), el('div', { className: 'pick' }, ...[...S.monitors.map(m => [m.name, m.id]), ['Follow the mouse', 'mouse']].map(([n, v]) => { const b = btn(n, () => run('setting', { key: 'screen', value: v }), ''); b.setAttribute('aria-pressed', s.screen === v); return b; }))) : null,
         el('div', { className: 'pages' }, el('p', { style: 'margin:0 0 6px', textContent: S.mac ? 'Open in System Settings' : 'Open in Windows Settings' }), el('div', { className: 'chips' }, ...[['Wi-Fi', 'network-wifi'], ['Bluetooth', 'bluetooth'], ['Display', 'display'], [S.mac ? 'Night Shift' : 'Night light', 'nightlight'], ['Sound', 'sound'], ['Updates', 'windowsupdate']].map(([n, v]) => btn(n, () => run('winPage', v), ''))))].filter(Boolean);
     }
-    return [head, live('stats', el('div', { className: 'status' }, ...status())), el('div', { style: 'margin-top:auto', className: 'sliders' }, volumeRow(),
+    return [head, live('stats', el('div', { className: 'status' }, ...status())), el('div', { style: 'margin-top:auto', className: 'sliders' }, micRow(),
       ...brightRows(),
       p.error ? el('p', { className: 'hint', textContent: p.error }) : null)];
   }

@@ -14,6 +14,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - 2027-01-02 The internal app ID stays `com.nishan0879.tapu`. With a new ID, Tapu could not update itself to Orla.
 - 2027-01-02 The update address stays `Nishan0879/tapu`. GitHub sends it to the new name after a rename.
 - 2027-01-02 The touchpad part stays a small separate program (`edge/`). Orla starts and stops it.
+- 2027-01-02 The microphone button moved from Today to PC, Status. Reason: it does not belong in the calendar.
 - 2027-01-02 The installer removes Tapu Edge after it copies its settings.
 
 ## Done checks
@@ -35,7 +36,7 @@ One free app for a computer: an island at the top of the screen, and controls on
 - Go back: uninstall Orla and install Tapu 0.6.1. The old `%APPDATA%\Tapu` is still there.
 
 ## Status
-Last public version: Tapu 0.6.1 and Tapu Edge 0.4.0. Ready to publish after Nishan says yes: Orla 0.7.0 for Windows and Mac.
+Last public version: Tapu 0.6.1 and Tapu Edge 0.4.0. Ready to publish after Nishan says yes: Orla 0.7.1 for Windows and Mac.
 Test results: branches `windows` (41 passed) and `mac` (33 passed on each of 2 Macs), 2027-01-02.
 Not run: a real touchpad or trackpad (DC5), the ` key on a computer without a touchpad (DC7), the Accessibility question on a Mac (the test Mac allows it already).
 On a Mac, the saved calendar link cannot be taken over, and "Open at login" must be set again.
