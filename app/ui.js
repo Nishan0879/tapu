@@ -14,7 +14,7 @@ function setMode(m) {
   mode = m;
   const paint = () => { island.dataset.mode = m; $('#panel').inert = m !== 'open'; };
   if (growing) run('mode', m).then(() => requestAnimationFrame(paint));
-  else { paint(); cooldown = Date.now() + 450; shrink = setTimeout(() => run('mode', m), 340); }
+  else { paint(); tubePlace(); cooldown = Date.now() + 450; shrink = setTimeout(() => run('mode', m), 340); }
 }
 let openedAt = 0;
 // The click that opens the island must not also press what appears under the pointer.
@@ -187,14 +187,34 @@ const rooms = {
 function render() {
   if (!S || mode !== 'open') return;
   for (const b of $('#tabs').children) { b.hidden = !order.includes(b.dataset.k); const on = b.dataset.k === tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
-  paint();
+  paint(); tubeSize();
   // keep the cursor and scroll position when the room is redrawn
   const a = document.activeElement, keep = a?.dataset?.keep, sel = keep && [a.selectionStart, a.selectionEnd], typed = Object.fromEntries([...room.querySelectorAll('[data-draft]')].map(n => [n.dataset.keep, n.value])), top = room.querySelector('.list')?.scrollTop, same = room.dataset.tab === tab;
   room.replaceChildren(...rooms[tab]().filter(Boolean)); room.dataset.tab = tab; tick();
   if (same) for (const n of room.querySelectorAll('[data-draft]')) if (typed[n.dataset.keep]) n.value = typed[n.dataset.keep];
   if (same && top) { const l = room.querySelector('.list'); if (l) l.scrollTop = top; }
   if (keep) { const n = room.querySelector(`[data-keep="${CSS.escape(keep)}"]`); if (n) { n.focus(); try { n.setSelectionRange(...sel); } catch { } } }
+  tubePlace();
 }
+// ---------- YouTube ----------
+// The YouTube page is a separate view on top of this window. Tell Orla where it goes, or hide it.
+let tubeTimer, tubeShown = false, tubeTall = false, tallTimer;
+const tubeOn = () => !!S?.tube?.on && tab === 'music';
+function tubeSize() {
+  const want = tubeOn() && [S.settings.size, S.settings.screen, S.notch].join(); if (want === tubeTall) return; tubeTall = want; clearTimeout(tallTimer);
+  if (want) run('tall', true).then(h => { document.body.style.setProperty('--tall', h - 16 + 'px'); document.body.classList.add('tall'); tubePlace(360); });
+  else { document.body.classList.remove('tall'); tallTimer = setTimeout(() => run('tall', false), 340); }
+}
+function tubePlace(wait = 30) {
+  clearTimeout(tubeTimer);
+  if (!tubeOn() || S.tube.error || mode !== 'open' || !$('#alert').hidden) { if (tubeShown) { tubeShown = false; run('tubeRect', null); } return; }
+  tubeTimer = setTimeout(() => {
+    const n = room.querySelector('.screen'); if (!n || mode !== 'open' || !tubeOn()) return;
+    const r = n.getBoundingClientRect(), h = parseFloat(document.body.style.getPropertyValue('--tall')); if (island.getBoundingClientRect().height < h - 2) return tubePlace(60);
+    tubeShown = true; run('tubeRect', { x: r.x, y: r.y, width: r.width, height: r.height });
+  }, wait);
+}
+new MutationObserver(() => tubePlace()).observe($('#alert'), { attributes: true, attributeFilter: ['hidden'] });
 // ---------- look ----------
 const LOOKS = { island: null, night: null, paper: '#f1ece1', mint: '#9fd8bf', sky: '#a5cdf2', rose: '#f6b3c4', lilac: '#c9b8f2', sand: '#ecd3a0' };
 function paint() {

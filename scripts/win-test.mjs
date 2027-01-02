@@ -102,12 +102,26 @@ await check('a click on the message opens its app', async () => {
   await until(() => count() > before, 20000); await w.mouse.move(500, 390); return 'PowerShell opened';
 }, false);
 await check('no errors in the window', () => { if (errs.length) throw new Error(errs.join(' | ')); });
-await check('Music: search on YouTube and Spotify', async () => {
+const tubeView = code => app.evaluate(async ({ BrowserWindow }, code) => { const b = BrowserWindow.getAllWindows()[0], v = b.contentView.children.find(c => c.webContents && c.webContents !== b.webContents); return v && { url: v.webContents.getURL(), shown: v.getVisible(), got: code ? await v.webContents.executeJavaScript(code, true).catch(e => 'error ' + e.message) : null }; }, code);
+const desk = n => ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds;$i=New-Object System.Drawing.Bitmap $b.Width,$b.Height;[System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size);$i.Save('${path.resolve(out)}\\${n}.png')`);
+await check('Music: a Spotify search opens Spotify', async () => {
   await app.evaluate(({ shell }) => { globalThis.URLS = []; globalThis.realOpen = shell.openExternal; shell.openExternal = async u => { URLS.push(u); }; });
-  for (const on of ['YouTube', 'Spotify']) { await w.evaluate(() => { open(); go('music'); }); await S(700); await w.getByLabel('Search a song, artist or video').fill('a & b'); await w.getByRole('button', { name: on, exact: true }).click(); await S(500); }
-  const u = await app.evaluate(({ shell }) => { shell.openExternal = realOpen; return URLS; });
-  if (u[0] !== 'https://www.youtube.com/results?search_query=a%20%26%20b' || !['spotify:search:a%20%26%20b', 'https://open.spotify.com/search/a%20%26%20b'].includes(u[1])) throw new Error(JSON.stringify(u)); return u[1];
+  await w.evaluate(() => { open(); go('music'); }); await S(700); await w.getByLabel('Search a song, artist or video').fill('a & b'); await w.getByRole('button', { name: 'Spotify', exact: true }).click(); await S(500);
+  const u = await app.evaluate(({ shell }) => { shell.openExternal = realOpen; return URLS; }); if (!['spotify:search:a%20%26%20b', 'https://open.spotify.com/search/a%20%26%20b'].includes(u[0])) throw new Error(JSON.stringify(u)); return u[0];
 });
+await check('Music: YouTube opens in Orla with results', async () => {
+  await w.evaluate(() => { open(); run('focus'); go('music'); }); await S(700); await w.getByLabel('Search a song, artist or video').fill('blender open movie big buck bunny'); await w.getByRole('button', { name: 'YouTube', exact: true }).click();
+  const r = await until(async () => { const v = await tubeView(`document.querySelectorAll('a[href*="/watch?v="]').length`); return v?.shown && v.got > 3 && v; }, 40000).catch(async () => { try { desk('youtube-results'); } catch { } throw new Error(JSON.stringify([await tubeView('location.href + document.body.innerText.slice(0,300)'), await w.evaluate(() => S.tube)])); });
+  await S(1500); desk('youtube-results'); return r.got + ' links';
+});
+await check('YouTube plays a video in Orla', async () => {
+  await tubeView(`document.querySelector('a[href*="/watch?v="]').click()`); const now = `(() => { const v = document.querySelector('video'); return v ? v.currentTime : -1; })()`;
+  await S(9000); const a = (await tubeView(now)).got; await S(3000); const b = (await tubeView(now)).got; desk('youtube-video'); const txt = (await tubeView(`location.href + ' | ' + (document.querySelector('.ytp-error')?.innerText || '')`)).got; if (!(b > a)) throw new Error(`${a} ${b} ${txt}`); return `${a} to ${b} seconds`;
+}, false);
+await check('the sound continues when the island closes, and the controls see it', async () => {
+  const now = `document.querySelector('video')?.currentTime ?? -1`; await w.evaluate(() => close()); await S(1500); const a = await tubeView(now); await S(3000); const b = await tubeView(now); if (a.shown || !(b.got > a.got)) throw new Error(JSON.stringify([a, b])); return JSON.stringify(await w.evaluate(() => S.pc.media));
+}, false);
+await check('Stop closes YouTube', async () => { await w.evaluate(() => { open(); go('music'); }); await S(1200); await w.getByRole('button', { name: 'Stop', exact: true }).click(); await S(1000); if (await tubeView()) throw new Error('still there'); });
 // update from a local copy of the release page
 const feed = feedOf('feed', 8123);
 await check('the update button installs the new version', async () => {
