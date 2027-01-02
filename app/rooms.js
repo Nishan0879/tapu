@@ -159,14 +159,14 @@ const moreRooms = {
 
   music() {
     const p = S.pc, m = p.media;
-    const q = draft('song', { placeholder: 'Search a song, artist or video', maxLength: 200 }), last = S.settings.songOn;
-    const go = on => { const v = q.value.trim(); if (!v) return q.focus(); q.value = ''; run('songSearch', { q: v, on }); if (on === 'Spotify') close(); };
-    const find = form(() => go(last), q, ...['YouTube', 'Spotify'].map(n => btn(n, () => go(n), 'btn' + (n === last ? '' : ' quiet'), { title: `Search on ${n}${n === last ? ' (Enter)' : ''}` })));
+    const q = draft('song', { placeholder: 'Search YouTube', maxLength: 200 });
+    const go = () => { const v = q.value.trim(); if (!v) return q.focus(); q.value = ''; run('songSearch', v); };
+    const find = form(go, q, btn('Search', go, 'btn'));
     const y = S.tube;
     if (y.on) return [find, el('div', { className: 'row tubebar' }, btn('Back', () => run('tube', 'back'), 'link', { disabled: !y.back }), el('b', { className: 'grow last', textContent: y.note ? 'Google blocks sign-in inside apps' : y.busy ? 'Opening YouTube' : y.title || 'YouTube' }), btn('Open in browser', () => { run('tube', 'outside'); close(); }), btn('Stop', () => run('tube', 'stop'), 'link', { title: 'Close YouTube and stop the sound' })),
       el('div', { className: 'screen' }, y.error || y.busy ? el('p', { className: 'hint', textContent: y.error || 'Opening YouTube' }) : null)];
     if (p.error) return [find, empty('Music is not available', p.error)];
-    if (!m) return [find, empty('Play something', p.note || (S.mac ? 'Start a song in Spotify or Music. The controls show here.' : 'Start a song or video in Spotify, a browser or another player. The controls show here.')), volumeRow()];
+    if (!m) return [find, empty('Play something', p.note || (S.mac ? 'Start a song in Spotify or Music. The controls show here.' : 'Search for a song or video here, or start one in any other player. The controls show here.')), volumeRow()];
     const cover = S.art.key === m.key && S.art.url;
     return [find, el('div', { className: 'music' },
       cover ? el('img', { src: cover, alt: '', className: 'cover' }) : el('div', { className: 'cover none', innerHTML: figure('music') }),

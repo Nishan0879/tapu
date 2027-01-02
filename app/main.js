@@ -22,7 +22,7 @@ let shownNotch = 0;
 let win, tray, mode = 'idle', hidden = false;
 let store = { notes: [], shelf: [], pins: [], align: 'center', pauseClip: false,
   todos: [], reminders: [], zones: [], apps: [], city: null, cal: '', hideFull: true, copyNotice: true, downloadNotice: !MAC, appNotices: false, screen: '',
-  replies: [], shots: [], seenApps: [], mutedApps: [], focusMode: true, focusDays: {}, look: 'island', size: 'normal', hiddenTabs: [], edges: true, edgesTold: false, songOn: 'YouTube' };   // on a Mac this needs a permission, so it starts off
+  replies: [], shots: [], seenApps: [], mutedApps: [], focusMode: true, focusDays: {}, look: 'island', size: 'normal', hiddenTabs: [], edges: true, edgesTold: false };   // on a Mac this needs a permission, so it starts off
 let clips = [];            // unpinned history lives in memory only
 let helper = null, pc = { media: null, mediaOk: false, vol: null, mute: false, bright: null, error: '' }, art = { key: '', url: '' }, fullHidden = false;
 let edges = null, tube = null;
@@ -134,7 +134,7 @@ const state = () => ({
   tube: tube?.state || { on: false }, pc: { ...pc, monitors: undefined }, monitors: monitors(), art, timer, watch, todos: store.todos, reminders: store.reminders, zones: store.zones, apps: store.apps,
   events, calOn: !!store.cal, calError, weather, weatherError, city: store.city?.name || '', download, awake: awake !== null, update: updateState, edge: edges?.state || { can: false },
   replies: store.replies, shots: store.shots, inbox, seenApps: store.seenApps, mutedApps: store.mutedApps, focus: focusTime(), quiet: !!quiet(),
-  settings: { look: store.look, size: store.size, hiddenTabs: store.hiddenTabs, focusMode: store.focusMode, align: store.align, screen: store.screen || String(screen.getPrimaryDisplay().id), hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, appNotices: store.appNotices, songOn: store.songOn, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
+  settings: { look: store.look, size: store.size, hiddenTabs: store.hiddenTabs, focusMode: store.focusMode, align: store.align, screen: store.screen || String(screen.getPrimaryDisplay().id), hideFull: store.hideFull, copyNotice: store.copyNotice, downloadNotice: store.downloadNotice, appNotices: store.appNotices, login: app.getLoginItemSettings().openAtLogin, canLogin: app.isPackaged }
 });
 const push = () => send('state', state());
 
@@ -498,14 +498,8 @@ const actions = {
   openProgram: n => { const p = programs.path(String(n)); return p ? shell.openPath(p) : ''; },
   tube: what => { if (['back', 'outside', 'stop'].includes(what)) tube[what](); }, tubeRect: r => tube.rect(r), tubeLook: l => tube.look(l),
   tall: on => { const was = tall; tall = !!on; if (was !== tall && mode === 'open') place(); const d = islandDisplay(); return tallHeight(d, win.webContents.getZoomFactor()); },
-  // YouTube opens inside Orla. The Spotify app opens if it is installed. If not, the website opens.
-  songSearch: ({ q, on }) => {
-    const t = encodeURIComponent(String(q).trim().slice(0, 200)); if (!t) return;
-    store.songOn = on === 'Spotify' ? 'Spotify' : 'YouTube'; save(); push();
-    if (store.songOn === 'YouTube') return tube.search(String(q).trim().slice(0, 200));
-    const web = () => shell.openExternal('https://open.spotify.com/search/' + t);
-    return app.getApplicationNameForProtocol('spotify:') ? shell.openExternal('spotify:search:' + t).catch(web) : web();
-  },
+  // YouTube opens inside Orla
+  songSearch: q => { q = String(q).trim().slice(0, 200); if (q) tube.search(q); },
   webSearch: q => shell.openExternal('https://www.google.com/search?q=' + encodeURIComponent(String(q).slice(0, 300))),
   // voice and microphone
   dictate: () => { win.focus(); helper?.send({ c: 'dictate' }); },
