@@ -118,10 +118,10 @@ const moreRooms = {
       list.replaceChildren(...(hits.length ? hits.map(h => { const b = el('button', { type: 'button', innerHTML: figure(h.face), onclick: h.act, tabIndex: -1 }); b.append(el('span', { className: 'grow last', textContent: h.text }), el('small', { textContent: h.kind })); b.setAttribute('role', 'option'); return b; }) : [el('p', { className: 'hint', textContent: 'Finds your apps, notes, copies, replies, files, tasks, events and messages.' })]));
       if (hits.length) mark();
     };
-    const q = el('input', { value: query, placeholder: 'Search everything in Tapu', oninput: e => { query = e.target.value; chosen = 0; fill(); }, onkeydown: e => {
+    const q = el('input', { value: query, placeholder: 'Search everything in Orla', oninput: e => { query = e.target.value; chosen = 0; fill(); }, onkeydown: e => {
       const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d && hits.length) { e.preventDefault(); chosen = (chosen + d + hits.length) % hits.length; mark(); }
       if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); hits[chosen]?.act(); } } });
-    q.dataset.keep = 'find'; q.setAttribute('aria-label', 'Search everything in Tapu'); fill();
+    q.dataset.keep = 'find'; q.setAttribute('aria-label', 'Search everything in Orla'); fill();
     run('programs').then(p => { if (p.length !== programs.length) { programs = p; if (list.isConnected) fill(); } });
     if (room.dataset.tab !== 'find') requestAnimationFrame(() => { const n = room.querySelector('[data-keep=find]'); if (n && tab === 'find') { n.focus(); if (!typedIn) n.select(); } typedIn = false; });
     return [q, list];
@@ -129,7 +129,7 @@ const moreRooms = {
 
   msgs() {
     const on = S.settings.appNotices, off = btn('Turn off', () => run('setting', { key: 'appNotices', value: false }));
-    if (!on) return [empty('See messages from your apps', S.pc.note && /notif|message/i.test(S.pc.note) ? S.pc.note : 'Tapu shows the notifications that Windows gets, for example from WhatsApp or Mail. They stay on this computer and are not saved.'), el('div', { className: 'row' }, btn('Turn on', () => run('setting', { key: 'appNotices', value: true }), 'btn'))];
+    if (!on) return [empty('See messages from your apps', S.pc.note && /notif|message/i.test(S.pc.note) ? S.pc.note : 'Orla shows the notifications that Windows gets, for example from WhatsApp or Mail. They stay on this computer and are not saved.'), el('div', { className: 'row' }, btn('Turn on', () => run('setting', { key: 'appNotices', value: true }), 'btn'))];
     if (sub.msgs === 'Apps') return [pick('msgs', ['New', 'Apps'], off),
       el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: S.settings.focusMode, onchange: e => run('setting', { key: 'focusMode', value: e.target.checked }) }), 'Keep messages quiet while a focus timer runs'),
       el('p', { style: 'margin:4px 0 -4px', textContent: 'Show messages from' }),
@@ -138,17 +138,17 @@ const moreRooms = {
     return [pick('msgs', ['New', 'Apps'], S.inbox.length ? btn('Clear all', () => run('dropMessage', 'all')) : null),
       S.inbox.length ? el('div', { className: 'list' }, ...S.inbox.map(m => el('div', { className: 'clip msg' + (m.unread ? ' unread' : '') },
         el('button', { type: 'button', className: 'main', title: m.open ? 'Open ' + m.app : m.body, onclick: async () => { if (m.open && await run('openMessage', m.open)) close(); } }, el('b', { textContent: m.title || m.app }), el('span', { textContent: m.body.replace(/\s+/g, ' ') }), el('small', { textContent: m.app + ', ' + ago(m.at) })),
-        btn('Copy', () => run('copyText', m.body || m.title)), btn('Delete', () => run('dropMessage', m.id))))) : empty('No messages', 'New messages wait here until you close Tapu.')];
+        btn('Copy', () => run('copyText', m.body || m.title)), btn('Delete', () => run('dropMessage', m.id))))) : empty('No messages', 'New messages wait here until you close Orla.')];
   },
 
   shot() {
     const go1 = btn('Take a screenshot', async () => { message = ''; close(); setTimeout(async () => { const e = await run('capture'); if (e) popHere('shot', e); }, 420); }, 'btn');
-    if (!S.shots.length) return [empty('Capture a part of the screen', S.mac ? 'Select an area. Tapu keeps the picture here and can copy the text in it. macOS asks one time for the permission to record the screen.' : 'Select an area. Tapu keeps the picture here and can copy the text in it.'), el('div', { className: 'row' }, go1)];
+    if (!S.shots.length) return [empty('Capture a part of the screen', S.mac ? 'Select an area. Orla keeps the picture here and can copy the text in it. macOS asks one time for the permission to record the screen.' : 'Select an area. Orla keeps the picture here and can copy the text in it.'), el('div', { className: 'row' }, go1)];
     const cur = S.shots.find(s => s.id === shotId) || S.shots[0]; shotId = cur.id;
     const big = el('button', { type: 'button', className: 'bigshot', title: 'Click to open. Drag out to use.', draggable: true, onclick: () => run('openFile', cur.id) }, el('img', { src: cur.icon, alt: cur.name }));
-    big.addEventListener('dragstart', e => { e.preventDefault(); tapu.drag(cur.id); });
+    big.addEventListener('dragstart', e => { e.preventDefault(); orla.drag(cur.id); });
     return [el('div', { className: 'shots' }, big, el('div', { className: 'side' }, go1, el('div', { className: 'list strip' }, ...S.shots.map(s => { const b = el('button', { type: 'button', onclick: () => { shotId = s.id; message = ''; render(); }, title: s.name }, el('img', { src: s.icon, alt: s.name })); b.setAttribute('aria-current', s === cur); return b; })))),
-      el('div', { className: 'row' }, btn('Copy picture', async () => { await run('copyShot', cur.id); close(); }, 'btn quiet'), btn('Copy text', async e => { e.target.textContent = 'Reading'; popText(await run('readShot', cur.id)); }, 'btn quiet'), btn('Show folder', () => run('showFile', cur.id)), btn('Remove', () => { shotId = ''; run('dropShot', cur.id); }, 'link', { title: 'Take it off this list. The file stays in Pictures, Tapu.' }), el('span', { className: 'hint last grow', textContent: message || cur.size }))];
+      el('div', { className: 'row' }, btn('Copy picture', async () => { await run('copyShot', cur.id); close(); }, 'btn quiet'), btn('Copy text', async e => { e.target.textContent = 'Reading'; popText(await run('readShot', cur.id)); }, 'btn quiet'), btn('Show folder', () => run('showFile', cur.id)), btn('Remove', () => { shotId = ''; run('dropShot', cur.id); }, 'link', { title: 'Take it off this list. The file stays in Pictures, Orla.' }), el('span', { className: 'hint last grow', textContent: message || cur.size }))];
   },
 
   music() {
@@ -182,7 +182,7 @@ const moreRooms = {
     if (!S.calOn) {
       const u = draft('cal', { placeholder: 'https://calendar.google.com/calendar/ical/...', type: 'password', autocomplete: 'off' });
       return [head, el('div', { className: 'empty wide' }, el('b', { textContent: 'Connect your calendar' }),
-        el('p', { className: 'hint', textContent: 'On a computer, open Google Calendar, Settings, your calendar, "Integrate calendar". Copy "Secret address in iCal format" and paste it here. Tapu can only read the calendar. The link stays on this computer.' })),
+        el('p', { className: 'hint', textContent: 'On a computer, open Google Calendar, Settings, your calendar, "Integrate calendar". Copy "Secret address in iCal format" and paste it here. Orla can only read the calendar. The link stays on this computer.' })),
         S.calError ? el('p', { className: 'hint', textContent: S.calError }) : null, form(() => run('setCalendar', u.value), u, add('Connect')), micButton() && el('div', { className: 'row' }, micButton())].filter(Boolean);
     }
     let day = '';
@@ -230,7 +230,7 @@ const moreRooms = {
   },
 
   pc() {
-    const head = pick('pc', ['Status', 'Apps', 'Look', 'Settings']), p = S.pc;
+    const head = pick('pc', ['Status', 'Apps', 'Look', ...(S.edge.can ? ['Edges'] : []), 'Settings']), p = S.pc;
     if (sub.pc === 'Apps') {
       const u = draft('site', { placeholder: 'Website, for example youtube.com' });
       return [head, form(async () => { const v = u.value; if (!v.trim()) return; u.value = ''; message = await run('addSite', v) ? '' : 'This is not a web address.'; render(); }, u, add('Add site')),
@@ -244,6 +244,15 @@ const moreRooms = {
         S.notch ? null : el('div', { className: 'row' }, el('span', { className: 'fixed', textContent: 'Size' }), el('div', { className: 'pick' }, ...['small', 'normal', 'large', 'huge'].map(v => { const b = btn(v[0].toUpperCase() + v.slice(1), set('size', v), ''); b.setAttribute('aria-pressed', s.size === v); return b; }))),
         el('p', { style: 'margin:4px 0 -2px', textContent: 'Helpers that show' }),
         el('div', { className: 'who' }, ...all.filter(k => k !== 'pc').map(k => { const on = !s.hiddenTabs.includes(k), b = el('button', { type: 'button', innerHTML: figure(k), onclick: () => run('hideTab', { tab: k, on }) }); b.append(HELPERS[k].name); b.setAttribute('aria-pressed', on); return b; }))].filter(Boolean);
+    }
+    if (sub.pc === 'Edges') {
+      const e = S.edge, does = ['Off', 'Volume', 'Brightness', 'Video position', 'Browser tabs', 'Zoom', 'Desktops'], color = ['#2a3442', '#5fd0c0', '#ffc24b', '#ff8b7e', '#b9a5f5', '#a4d45e', '#8ccbee'], a = n => e.edges[n] || 0;
+      const strip = (n, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${color[a(n)]}"/>`;
+      const says = !e.on ? 'The edges are off.' : e.pads < 0 ? 'Starting' : !e.pads ? 'No precision touchpad found on this computer. The edges start when you connect one.' : (e.key ? 'Hold the ` key (below Esc) and slide on an edge.' : 'Slide on an edge with one finger.') + ' Double-tap a top corner for more.';
+      return [head, el('div', { className: 'row' }, el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: e.on, onchange: x => run('edges', x.target.checked) }), 'Use the edges of my touchpad'), el('span', { className: 'grow' }), e.on ? btn('Change the edges', () => run('edgeSettings'), 'btn') : ''),
+        e.on && e.edges.length ? el('div', { className: 'pad' }, el('div', { innerHTML: `<svg viewBox="0 0 210 134" aria-hidden="true"><rect width="210" height="134" rx="16" fill="#0d1420"/>${strip(0, 8, 26, 14, 82)}${strip(1, 188, 26, 14, 82)}${strip(2, 30, 8, 150, 14)}${strip(3, 30, 112, 150, 14)}</svg>` }),
+          el('dl', {}, ...[['Left', 0], ['Right', 1], ['Top', 2], ['Bottom', 3]].flatMap(([n, i]) => [el('dt', { textContent: n }), el('dd', { textContent: does[a(i)] })]))) : null,
+        el('p', { className: 'hint', textContent: says })].filter(Boolean);
     }
     if (sub.pc === 'Settings') {
       const s = S.settings, u = S.update, box = (label, on, act, off) => el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: on, disabled: !!off, onchange: act }), label);

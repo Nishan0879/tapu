@@ -1,4 +1,4 @@
-# Talks to Windows for Tapu: music, volume, brightness, full-screen check.
+# Talks to Windows for Orla: music, volume, brightness, full-screen check.
 # Reads one JSON command per line, writes one JSON message per line. ASCII only, Windows PowerShell 5.1.
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -12,7 +12,7 @@ try {
   Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-namespace Tapu {
+namespace Orla {
   [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IAudioEndpointVolume {
     int RegisterControlChangeNotify(IntPtr p); int UnregisterControlChangeNotify(IntPtr p); int GetChannelCount(out uint n);
@@ -156,9 +156,9 @@ function Snapshot {
   }
   $o = @{ media = $m; mediaOk = [bool]$script:mgr }
   if ($script:audioOk) {
-    try { $o.vol = [Tapu.Win]::Volume(); $o.mute = [Tapu.Win]::Muted() } catch { }
-    try { $o.mic = [Tapu.Win]::MicMuted() } catch { }   # no microphone: nothing is sent
-    try { $o.full = [Tapu.Win]::FullScreen(); if ($o.full) { $o.fullAt = [Tapu.Win]::FrontMonitor() } } catch { }
+    try { $o.vol = [Orla.Win]::Volume(); $o.mute = [Orla.Win]::Muted() } catch { }
+    try { $o.mic = [Orla.Win]::MicMuted() } catch { }   # no microphone: nothing is sent
+    try { $o.full = [Orla.Win]::FullScreen(); if ($o.full) { $o.fullAt = [Orla.Win]::FrontMonitor() } } catch { }
   }
   Send $o
 }
@@ -174,7 +174,7 @@ function StartToasts {
     foreach ($n in (ReadToasts $l)) { $script:seen[[string]$n.Id] = $true }      # do not repeat old messages
     $script:appsFolder = (New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder')
     $script:listener = $l
-  } catch { $script:listener = $null; Send @{ toastError = 'Tapu cannot read messages. ' + $_.Exception.Message } }
+  } catch { $script:listener = $null; Send @{ toastError = 'Orla cannot read messages. ' + $_.Exception.Message } }
 }
 function ReadToasts($l) { Await ($l.GetNotificationsAsync([Windows.UI.Notifications.NotificationKinds]::Toast)) ([System.Collections.Generic.IReadOnlyList[Windows.UI.Notifications.UserNotification]]) }
 function CheckToasts {
@@ -211,9 +211,9 @@ function ReadPicture($c) {
   } catch { $a.error = [string]$_.Exception.GetBaseException().Message } finally { if ($stream) { try { $stream.Dispose() } catch { } } }
   Send @{ ocr = $a }
 }
-function Monitors { try { Send @{ monitors = @([Tapu.Win]::Monitors(0, 0, -1) | ForEach-Object { @{ x = $_[0]; y = $_[1]; bright = $_[2] } }) } } catch { Send @{ log = 'monitors: ' + $_.Exception.Message } } }
+function Monitors { try { Send @{ monitors = @([Orla.Win]::Monitors(0, 0, -1) | ForEach-Object { @{ x = $_[0]; y = $_[1]; bright = $_[2] } }) } } catch { Send @{ log = 'monitors: ' + $_.Exception.Message } } }
 # Apps with a window, by memory. Browser pages and other parts of an app are counted together.
-$appNames = @{}; $notApps = 'explorer', 'TextInputHost', 'ApplicationFrameHost', 'SystemSettings', 'ShellExperienceHost', 'StartMenuExperienceHost', 'SearchHost', 'LockApp', 'Tapu'
+$appNames = @{}; $notApps = 'explorer', 'TextInputHost', 'ApplicationFrameHost', 'SystemSettings', 'ShellExperienceHost', 'StartMenuExperienceHost', 'SearchHost', 'LockApp', 'Orla', 'OrlaEdge'
 function Status {
   $rx = 0; $tx = 0
   try {
@@ -239,17 +239,17 @@ function Run($c) {
     'next' { if ($script:session) { $null = $script:session.TrySkipNextAsync() } }
     'prev' { if ($script:session) { $null = $script:session.TrySkipPreviousAsync() } }
     'seek' { if ($script:session) { $null = $script:session.TryChangePlaybackPositionAsync([long]([double]$c.v * 10000000)) } }
-    'vol' { [Tapu.Win]::SetVolume([int]$c.v) }
-    'mic' { [Tapu.Win]::SetMicMuted([bool]$c.v) }
-    'dictate' { Start-Sleep -Milliseconds 120; [Tapu.Win]::Dictate() }
+    'vol' { [Orla.Win]::SetVolume([int]$c.v) }
+    'mic' { [Orla.Win]::SetMicMuted([bool]$c.v) }
+    'dictate' { Start-Sleep -Milliseconds 120; [Orla.Win]::Dictate() }
     'ocr' { ReadPicture $c }
     'toasts' { if ($c.v) { StartToasts } else { $script:listener = $null } }
     'monitors' { Monitors }
-    'monitor' { $null = [Tapu.Win]::Monitors([int]$c.x, [int]$c.y, [int]$c.v) }
+    'monitor' { $null = [Orla.Win]::Monitors([int]$c.x, [int]$c.y, [int]$c.v) }
     'status' { Status }
     # the same as a click on the X of the window, so the app can ask to save
     'closeApp' { foreach ($p in [System.Diagnostics.Process]::GetProcesses()) { if ($p.ProcessName -eq $c.v -and $p.MainWindowHandle -ne [IntPtr]::Zero) { $null = $p.CloseMainWindow() } } }
-    'mute' { [Tapu.Win]::SetMuted([bool]$c.v) }
+    'mute' { [Orla.Win]::SetMuted([bool]$c.v) }
     'bright' {
       $w = Get-CimInstance -Namespace root/wmi -ClassName WmiMonitorBrightnessMethods | Select-Object -First 1
       $null = Invoke-CimMethod -InputObject $w -MethodName WmiSetBrightness -Arguments @{ Timeout = [uint32]0; Brightness = [byte]$c.v }
@@ -264,7 +264,7 @@ $read = $in.ReadLineAsync()
 while ($true) {
   while ($read.IsCompleted) {
     $line = $read.Result
-    if ($null -eq $line) { exit 0 }   # Tapu closed
+    if ($null -eq $line) { exit 0 }   # Orla closed
     try { Run (ConvertFrom-Json $line) } catch { Send @{ log = 'command: ' + $_.Exception.Message } }
     $next = [DateTime]::UtcNow.AddMilliseconds(180)
     $read = $in.ReadLineAsync()

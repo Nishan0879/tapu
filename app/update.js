@@ -16,7 +16,7 @@ module.exports = function startUpdates({ onChange, openPage }) {
     if (state.busy) return;
     set({ error: '', busy: asked ? 'Checking' : '' });
     try {
-      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'Tapu' }, signal: AbortSignal.timeout(15000) });
+      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'Orla' }, signal: AbortSignal.timeout(15000) });
       if (!r.ok) throw new Error();
       const tag = String((await r.json()).tag_name || '').replace(/^v/, ''), found = /^\d+\.\d+\.\d+$/.test(tag) && newer(tag, state.version);
       set({ busy: '', next: found ? tag : '', error: asked && !found ? 'You have the newest version.' : '' });
