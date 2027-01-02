@@ -1,7 +1,7 @@
 {
   "name": "orla",
   "productName": "Orla",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "description": "An island at the top of your screen, and controls on the edges of your touchpad",
   "license": "MIT",
   "main": "app/main.js",
