@@ -1,0 +1,3 @@
+playing in Edge: true
+FAIL  old.ps1: media "Test song", cover 0 characters
+PASS  app/windows-helper.ps1: media "Test song", cover 18952 characters
